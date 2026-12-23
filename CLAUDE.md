@@ -13,6 +13,10 @@
 | `docs/policies.md` | 이전 정책 문서. 담당 지정·투표·초대 규칙이 features.md와 달라 **적용하지 않습니다** (사용자 결정 2026-12-22) |
 | `docs/ui-spec.md` | 화면 구성, 화면별 정보·버튼, 사용자 흐름, 예외 화면. 9-1 미결 질문, 9-2 features.md에 반영할 사용자 결정 |
 | `docs/design-guide.md` | 색, 글자, 간격, 모서리, 아이콘, 공통 요소, 화면별 적용, CSS 변수(10장) |
+| `docs/architecture.md` | 시스템 설계: Next.js + Spring Boot · JPA + MySQL, 계층 역할, API, 로컬 연결. 9장 기술 결정(JWT, KST 저장, ddl-auto 등, 남은 것은 T11) |
+| `docs/erd.md` | MySQL 테이블 설계: 열·자료형·제약·관계, 등록·수정·삭제 규칙. 테이블의 기준 문서 |
+| `docs/api-spec.md` | REST API 명세: 화면별 API, 요청·응답 필드, 오류 코드, 권한·검증, 테이블 열 ↔ 필드 대응. API의 기준 문서 |
+| `docs/development-plan.md` | 개발 작업 계획: 디렉터리 구성, 결정 관문(G0~G8), 단계(W0~W12)와 의존 관계, 작업 카드별 범위·참고 문서·선행 작업·완료 확인 |
 | `prototype/index.html`, `prototype/styles.css` | 브라우저로 바로 여는 프로토타입 |
 | `design-captures/` | 참고 서비스 화면. 배치 원리만 참고하고 로고·아이콘·이미지·디자인 전체를 복제하지 않습니다 |
 
@@ -46,7 +50,14 @@
 - 확인: headless Chrome으로 화면별 스크린샷을 찍어 봅니다 (`chrome --headless=new --screenshot=... "file:///.../prototype/index.html#home"`).
 
 ## 시스템 설계·개발
-- 요청하면 진행합니다. 범위는 prd.md(5장 구현 순서), 규칙은 features.md, 화면은 ui-spec.md, 모양은 design-guide.md를 따릅니다.
-- 기술 스택·구조 등 정해지지 않은 결정은 먼저 사용자에게 확인합니다.
+- 요청하면 진행합니다. 기준 문서는 다음과 같습니다.
+  - 기술 구조: `docs/architecture.md`
+  - 데이터베이스 설계: `docs/erd.md`
+  - 요청·응답과 API 동작: `docs/api-spec.md`
+  - 구현할 기능과 권한: 기획 문서(prd.md, features.md)와 서비스 정책(features.md 0장 권한표·시간 기준·기록 보존)
+  - 화면은 ui-spec.md, 모양은 design-guide.md
+- 구현 작업은 `docs/development-plan.md`에서 선택한 범위(작업 카드)만 진행합니다. 범위 밖 카드의 기능을 미리 만들지 않고, 관문(G)이 열리지 않은 카드는 시작하지 않습니다.
+- 문서가 서로 다르거나 설계(구조·테이블·API)를 바꿔야 한다면 구현하기 전에 먼저 사용자에게 확인합니다. 확인된 내용은 해당 기준 문서를 먼저 고친 뒤 구현합니다.
+- 기술 스택은 Next.js + Spring Boot · Spring Data JPA + MySQL입니다(사용자 결정 2026-12-23). architecture.md 9장의 `[확인 필요 T11]`, erd.md 6장의 미결 항목처럼 정해지지 않은 결정은 먼저 사용자에게 확인합니다.
 - F13 투표 엔진에는 서버 예약 작업(24시간 투표 마감, 12시간 잠수 감지, 배정 제안 24시간 미응답 퇴출)이 필요합니다. 시간 기준 전체는 features.md 0-2를 봅니다.
 - 권한은 화면이 아니라 서버에서 검사합니다(features.md 0-1 권한표).
