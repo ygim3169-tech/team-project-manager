@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>팀플랜 v1 와이어프레임</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<!--
+  팀플랜 v1 프로토타입 — 화면 구성은 docs/ui-spec.md, 색·글자·공통 요소는 docs/design-guide.md 기준
+  - 배치(1-1): 위쪽 고정 영역(상단바 → 탭 → 배너 → 도구줄) + 전체 폭 + 열 고정 표
+  - 색(1-2): 빨강 위험 / 주황 주의 / 파랑 진행 중 / 초록 완료 / 회색 할 일 / 보라 정보
+  - 화면 전환은 주소의 #id로만 합니다(스크립트 없음). 서버·저장 기능은 없습니다.
+  - 기준 날짜: 2026-12-22. 예시 사용자: 이서준(팀원). 요청함만 팀장 김민지 화면입니다.
+  - 점선 작은 표(wf-note)는 설계 메모, 회색 점선 묶음(examples)은 예외 상태 예시입니다.
+-->
+
+<nav class="proto-nav" aria-label="와이어프레임 화면 목록">
+  <span class="proto-nav__title">와이어프레임</span>
+  <a href="#login">A1 로그인</a>
+  <a href="#teams">B2 내 팀 목록</a>
+  <a href="#team-new">B3 팀 만들기</a>
+  <a href="#home">C1 홈</a>
+  <a href="#task-detail">C2 업무 상세</a>
+  <a href="#task-new">C3 업무 등록</a>
+  <a href="#inbox">C4 요청함(팀장)</a>
+  <a href="#dashboard">C5 대시보드</a>
+  <a href="#votes">C6 투표</a>
+  <a href="#log">C7 활동 기록</a>
+  <a href="#team">C8 팀</a>
+</nav>
+
+<main class="screens">
+
+<!-- =====================================================
+     A1 로그인
+     ===================================================== -->
+<section class="screen" id="login" aria-labelledby="login-title">
+  <p class="screen-label"><strong>A1 로그인</strong> · 비로그인 사용자</p>
+  <div class="page page--narrow">
+    <h1 class="auth-brand" id="login-title">팀플랜</h1>
+    <div class="block">
+      <div class="block__body">
+        <div class="alert alert--danger" style="margin-bottom:16px">이메일 또는 비밀번호가 맞지 않습니다. <span class="wf-note">실패 시 예시</span></div>
+        <label class="field">
+          <span class="field__label">이메일</span>
+          <input class="input" type="email" value="seojun@example.com">
+        </label>
+        <label class="field">
+          <span class="field__label">비밀번호</span>
+          <input class="input" type="password" value="password1">
+        </label>
+        <a class="btn btn--primary btn--block" href="#home">로그인</a>
+        <div class="auth-links">
+          <a href="#login">회원가입</a>
+          <a href="#login">비밀번호 찾기</a>
+        </div>
+      </div>
+    </div>
+    <div class="examples">
+      <p class="examples__title">예외 상태</p>
+      <div class="alert alert--danger">로그인을 5번 실패했습니다. <strong class="num">09:41</strong> 뒤에 다시 시도할 수 있습니다.</div>
+      <p class="field__hint">잠금 중에는 입력란과 로그인 버튼이 비활성입니다. 인증하지 않은 계정은 로그인 뒤 이메일 인증 안내(A3)로 갑니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     B2 내 팀 목록
+     ===================================================== -->
+<section class="screen" id="teams" aria-labelledby="teams-title">
+  <p class="screen-label"><strong>B2 내 팀 목록</strong> · 인증된 회원 · 응답이 필요한 팀이 앞에 옵니다</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <span class="topbar__user">이서준</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="teams-title">내 팀</h1>
+      <input class="input" style="width:200px" placeholder="초대 코드 입력" value="K7Q2-MX" aria-label="초대 코드">
+      <a class="btn" href="#home">참여</a>
+      <span class="field__error" style="margin:0">팀 정원이 가득 찼습니다.</span>
+      <span class="wf-note">코드 오류 예시</span>
+      <div class="toolbar__right">
+        <a class="btn btn--primary" href="#team-new">+ 팀 만들기</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="team-grid">
+      <a class="team-card is-danger" href="#home">
+        <p class="team-card__name">데이터베이스 실습 2팀</p>
+        <p class="team-card__meta">팀장 · 3 / 4명</p>
+        <div class="team-card__alert">
+          <span class="pill pill--danger">배정 제안 1 · 남은 02:40</span>
+          <span class="pill pill--info">요청함 1</span>
+        </div>
+      </a>
+      <a class="team-card is-info" href="#home">
+        <p class="team-card__name">캡스톤 디자인 3조</p>
+        <p class="team-card__meta">팀원 · 5 / 6명</p>
+        <div class="team-card__alert">
+          <span class="pill pill--info">투표 2</span>
+        </div>
+      </a>
+      <a class="team-card" href="#home">
+        <p class="team-card__name">영상 제작 동아리</p>
+        <p class="team-card__meta">팀원 · 6 / 8명</p>
+        <div class="team-card__alert"><span class="sub">응답할 일 없음</span></div>
+      </a>
+    </div>
+
+    <div class="examples">
+      <p class="examples__title">예외 상태</p>
+      <div class="examples__grid">
+        <div class="empty">아직 참여한 팀이 없습니다.<br><a class="btn btn--primary" href="#team-new">팀 만들기</a><p class="field__hint">초대 코드 입력란을 함께 크게 표시</p></div>
+        <div class="alert alert--info">이전에 보던 팀에 더 이상 접근할 수 없습니다.<br><span class="wf-note">마지막 팀이 삭제됐거나 내보내진 경우</span></div>
+        <div class="alert alert--danger">배정 제안에 24시간 동안 응답하지 않아 OO팀에서 퇴출되었습니다. 초대를 받으면 다시 참여할 수 있습니다. <span class="wf-note">E4</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     B3 팀 만들기
+     ===================================================== -->
+<section class="screen" id="team-new" aria-labelledby="team-new-title">
+  <p class="screen-label"><strong>B3 팀 만들기</strong> · 위쪽 한 줄은 팀 정보, 아래는 과제 표</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <span class="topbar__user">이서준</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="team-new-title">팀 만들기</h1>
+      <div class="toolbar__right">
+        <a class="btn" href="#team-new">취소</a>
+        <a class="btn btn--primary" href="#home">팀 만들기</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="block">
+      <div class="block__head">팀 정보</div>
+      <div class="block__body">
+        <div class="form-row">
+          <label class="field">
+            <span class="field__label">팀 이름 (필수)</span>
+            <input class="input input--error" value="">
+            <span class="field__error">팀 이름을 입력해 주세요.</span>
+          </label>
+          <label class="field">
+            <span class="field__label">정원</span>
+            <input class="input" type="number" min="2" max="10" value="6">
+            <span class="field__hint">2~10명</span>
+          </label>
+          <label class="field">
+            <span class="field__label">초대 유효기간</span>
+            <select class="select"><option>1일</option><option selected>7일</option><option>무기한</option></select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="block__head">과제 목록 <span class="count">(선택) 2</span>
+        <span class="block__head-right sub">과제는 '담당자 없는 업무'로 등록됩니다</span>
+      </div>
+      <table class="table task-input-table">
+        <thead><tr><th style="width:34%">이름 (필수)</th><th>설명</th><th style="width:170px">마감일</th><th style="width:70px"></th></tr></thead>
+        <tbody>
+          <tr>
+            <td><input class="input" value="주제 선정 보고서"></td>
+            <td><input class="input" placeholder="설명"></td>
+            <td><input class="input" type="date" min="2026-12-22" value="2026-12-28"></td>
+            <td><button class="btn" type="button">삭제</button></td>
+          </tr>
+          <tr>
+            <td><input class="input input--error" placeholder="과제 이름"><span class="field__error">과제 이름을 입력해 주세요.</span></td>
+            <td><input class="input" value="참고 논문 3편 이상"></td>
+            <td><input class="input" type="date" min="2026-12-22"></td>
+            <td><button class="btn" type="button">삭제</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <a class="gt-add" href="#team-new" style="border-bottom:0">+ 과제 추가</a>
+    </div>
+
+    <div class="examples" id="team-new-confirm">
+      <p class="examples__title">입력한 내용이 있을 때 [취소]·바깥 클릭·Esc (ui-spec 1-3)</p>
+      <div class="confirm" style="max-width:380px">
+        <div class="confirm__body"><p class="confirm__title">작성 중인 내용이 사라집니다. 닫을까요?</p></div>
+        <div class="confirm__foot"><a class="btn" href="#team-new">계속 작성</a><a class="btn btn--primary" href="#teams">닫기</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     C1 홈 (첫 화면) — 예시 사용자 이서준(팀원)
+     ===================================================== -->
+<section class="screen" id="home" aria-labelledby="home-title">
+  <p class="screen-label"><strong>C1 홈</strong> · 이서준(팀원) · 영역 4개를 같은 열을 쓰는 표 그룹 4개로 보여 줍니다</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <details class="dropdown">
+        <summary class="btn">캡스톤 디자인 3조 ▾ <span class="badge badge--danger" title="다른 팀 응답 필요">1</span></summary>
+        <div class="dropdown__menu">
+          <a class="dropdown__item" href="#home"><strong>캡스톤 디자인 3조</strong><span class="sub">보는 중</span></a>
+          <a class="dropdown__item" href="#home">데이터베이스 실습 2팀 <span class="badge badge--danger">응답 필요 2</span></a>
+          <a class="dropdown__item" href="#home">영상 제작 동아리</a>
+          <div class="dropdown__sep"></div>
+          <a class="dropdown__item" href="#teams">팀 목록 전체</a>
+        </div>
+      </details>
+      <span class="topbar__user">이서준 · 팀원</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <nav class="tabs" aria-label="팀 메뉴">
+      <a class="tab is-active" href="#home">홈</a>
+      <a class="tab" href="#dashboard">대시보드</a>
+      <a class="tab" href="#votes">투표 <span class="badge badge--warn">2</span></a>
+      <a class="tab" href="#log">활동 기록</a>
+      <a class="tab" href="#team">팀</a>
+      <a class="tab" href="#inbox">요청함 <span class="badge badge--danger">3</span> <span class="wf-note">팀장에게만</span></a>
+    </nav>
+    <div class="banners">
+      <a class="banner banner--danger" href="#home-offers">배정 제안 1건. 24시간 안에 응답하지 않으면 팀에서 자동으로 퇴출됩니다. 남은 시간 <strong>02:40</strong><span class="banner__go">응답하기</span></a>
+      <a class="banner banner--warn" href="#votes">참여하지 않은 투표 2건 · 가장 급한 투표 남은 <strong>05:10</strong><span class="banner__go">투표 보기</span></a>
+      <details class="banner-more">
+        <summary>외 1건 ▾ <span class="wf-note">배너는 최대 2줄</span></summary>
+        <a class="banner banner--info" href="#votes">다음 팀장을 정하는 중입니다 · 지원 마감 <strong>09:12</strong><span class="banner__go">보기</span></a>
+      </details>
+    </div>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="home-title">홈</h1>
+      <details class="dropdown">
+        <summary class="btn">담당자: 전체 ▾</summary>
+        <div class="dropdown__menu">
+          <label class="check"><input type="checkbox"> 김민지</label>
+          <label class="check"><input type="checkbox"> 박하은</label>
+          <label class="check"><input type="checkbox"> 최도윤</label>
+          <label class="check"><input type="checkbox"> 정유나</label>
+        </div>
+      </details>
+      <span class="sub">'다른 사람 업무'에만 적용</span>
+      <span class="wf-note">여러 명 선택 · '담당자 없음' 없음</span>
+      <div class="toolbar__right">
+        <a class="btn btn--primary" href="#task-new">+ 업무</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="gt">
+      <div class="gt-head">
+        <span>업무명</span><span>담당자</span><span>상태</span><span>마감일</span><span>남은 기간</span><span style="text-align:right">동작</span>
+      </div>
+
+      <!-- ① 받은 배정 제안: 있을 때만, 접을 수 없음 -->
+      <details class="gt-group gt-group--fixed" id="home-offers" open>
+        <summary>받은 배정 제안 <span class="count">1</span><span class="gt-group__note">접을 수 없음 · 응답하지 않으면 퇴출</span></summary>
+        <div class="gt-row is-danger">
+          <div><a class="task-name" href="#task-detail">중간 발표 리허설 일정 잡기</a><span class="task-sub">제안: 김민지(팀장)</span></div>
+          <div class="sub">—</div>
+          <div><span class="pill pill--info">제안</span></div>
+          <div class="num">12/26</div>
+          <div class="due due--danger">응답 02:40</div>
+          <div class="gt-cell-actions">
+            <button class="btn btn--primary" type="button">수락</button>
+            <button class="btn" type="button">거절</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- ② 내 업무 -->
+      <details class="gt-group" open>
+        <summary>내 업무 <span class="count">4</span><span class="gt-group__note">필터와 관계없이 항상 표시</span></summary>
+        <div class="gt-row is-danger is-today">
+          <div><a class="task-name" href="#task-detail">인터뷰 질문지 작성</a></div>
+          <div class="avatars"><span class="avatar">이</span></div>
+          <div><span class="pill pill--progress">진행 중</span></div>
+          <div class="num">12/22</div>
+          <div class="due due--danger">오늘 마감</div>
+          <div class="gt-cell-actions">
+            <select class="select select--auto" aria-label="내 상태"><option>할 일</option><option selected>진행 중</option><option>완료</option></select>
+          </div>
+        </div>
+        <div class="gt-row is-warn">
+          <div><a class="task-name" href="#task-detail">자료 조사 보고서</a><span class="task-sub">공동 담당</span></div>
+          <div class="avatars" title="이서준, 박하은"><span class="avatar">이</span><span class="avatar">박</span></div>
+          <div><span class="pill pill--progress">진행 중</span></div>
+          <div class="num">12/24</div>
+          <div class="due due--warn">D-2</div>
+          <div class="gt-cell-actions">
+            <select class="select select--auto" aria-label="내 상태"><option>할 일</option><option selected>진행 중</option><option>완료</option></select>
+          </div>
+        </div>
+        <div class="gt-row is-info">
+          <div><a class="task-name" href="#task-detail">설문 문항 정리</a><span class="task-sub"><span class="pill pill--info">자동 배정됨</span></span></div>
+          <div class="avatars"><span class="avatar">이</span></div>
+          <div><span class="pill pill--todo">할 일</span></div>
+          <div class="num">12/28</div>
+          <div class="due">D-6</div>
+          <div class="gt-cell-actions">
+            <select class="select select--auto" aria-label="내 상태"><option selected>할 일</option><option>진행 중</option><option>완료</option></select>
+            <button class="btn btn--danger" type="button">거부</button>
+          </div>
+        </div>
+        <div class="gt-row">
+          <div><a class="task-name" href="#task-detail">발표 자료 목차</a></div>
+          <div class="avatars"><span class="avatar">이</span></div>
+          <div><span class="pill pill--done">완료</span></div>
+          <div class="num">12/30</div>
+          <div class="due due--none">—</div>
+          <div class="gt-cell-actions">
+            <select class="select select--auto" aria-label="내 상태"><option>할 일</option><option>진행 중</option><option selected>완료</option></select>
+          </div>
+        </div>
+      </details>
+
+      <!-- ③ 담당자 없는 업무 (임시 목록) -->
+      <details class="gt-group" open>
+        <summary>담당자 없는 업무 <span class="count">3</span><span class="gt-group__note">팀장에게는 [담당 요청] 대신 [내가 맡기] <span class="wf-note">사용자 결정</span></span></summary>
+        <div class="gt-row">
+          <div><a class="task-name" href="#task-detail">최종 보고서 표지 디자인</a><span class="task-sub">등록: 정유나</span></div>
+          <div class="sub">—</div>
+          <div><span class="pill pill--todo">담당자 없음</span></div>
+          <div class="due due--none">—</div>
+          <div class="due due--none">—</div>
+          <div class="gt-cell-actions"><button class="btn btn--primary" type="button">담당 요청</button></div>
+        </div>
+        <div class="gt-row is-info">
+          <div><a class="task-name" href="#task-detail">참고 문헌 정리</a><span class="task-sub">등록: 김민지</span></div>
+          <div class="sub">—</div>
+          <div><span class="pill pill--info">요청 중</span></div>
+          <div class="num">12/29</div>
+          <div class="due">D-7</div>
+          <div class="gt-cell-actions"><button class="btn" type="button">요청 취소</button></div>
+        </div>
+        <div class="gt-row">
+          <div><a class="task-name" href="#task-detail">시연 영상 촬영</a><span class="task-sub">등록: 최도윤 · <span class="pill pill--rejected">거절됨</span> "촬영은 장비가 있는 도윤 님이 맡기로 했어요" <span class="wf-note">Q2 · Q7</span></span></div>
+          <div class="sub">—</div>
+          <div><span class="pill pill--todo">담당자 없음</span></div>
+          <div class="num">1/5</div>
+          <div class="due">D-14</div>
+          <div class="gt-cell-actions"><button class="btn" type="button" disabled>담당 요청</button></div>
+        </div>
+        <a class="gt-add" href="#task-new">+ 업무 추가</a>
+      </details>
+
+      <!-- ④ 다른 사람 업무 (흐리게, 10줄 + 더 보기) -->
+      <details class="gt-group gt-group--dim" open>
+        <summary>다른 사람 업무 <span class="count">15</span><span class="gt-group__note">흐리게 · 완료는 취소선 · 처음 10줄</span></summary>
+        <div class="gt-row is-danger">
+          <div><a class="task-name" href="#task-detail">회의록 정리</a></div>
+          <div class="avatars"><span class="avatar">정</span></div>
+          <div><span class="pill pill--progress">진행 중</span></div>
+          <div class="num">12/21</div>
+          <div class="due due--danger">지연 1일</div>
+          <div></div>
+        </div>
+        <div class="gt-row is-danger">
+          <div><a class="task-name" href="#task-detail">인터뷰 대상 섭외</a></div>
+          <div class="avatars"><span class="avatar">최</span></div>
+          <div><span class="pill pill--progress">진행 중</span></div>
+          <div class="num">12/23</div>
+          <div class="due due--danger">D-1</div>
+          <div></div>
+        </div>
+        <div class="gt-row is-warn">
+          <div><a class="task-name" href="#task-detail">경쟁 서비스 비교표</a></div>
+          <div class="avatars"><span class="avatar">박</span></div>
+          <div><span class="pill pill--todo">할 일</span></div>
+          <div class="num">12/25</div>
+          <div class="due due--warn">D-3</div>
+          <div></div>
+        </div>
+        <div class="gt-row">
+          <div><a class="task-name" href="#task-detail">데이터 분석</a></div>
+          <div class="avatars"><span class="avatar">박</span><span class="avatar">정</span></div>
+          <div><span class="pill pill--todo">할 일</span></div>
+          <div class="num">12/31</div>
+          <div class="due">D-9</div>
+          <div></div>
+        </div>
+        <div class="gt-row is-done">
+          <div><a class="task-name" href="#task-detail">프로토타입 제작</a></div>
+          <div class="avatars"><span class="avatar">김</span></div>
+          <div><span class="pill pill--done">완료</span></div>
+          <div class="num">12/20</div>
+          <div class="due due--none">—</div>
+          <div></div>
+        </div>
+        <button class="gt-more" type="button">더 보기 (10)</button>
+      </details>
+    </div>
+
+    <div class="examples">
+      <p class="examples__title">빈 상태 예시 (그룹 안에 한 줄로 표시)</p>
+      <div class="examples__grid">
+        <div class="empty">맡은 업무가 없습니다.<br>아래 '담당자 없는 업무'에서 담당을 요청해 보세요.</div>
+        <div class="empty">담당자를 기다리는 업무가 없습니다.<br><a class="btn" href="#task-new">+ 업무</a></div>
+        <div class="empty">해당 업무 없음<br><button class="btn" type="button">필터 초기화</button></div>
+        <div class="empty">아직 업무가 없습니다. 첫 업무를 등록해 보세요.<br><a class="btn btn--primary" href="#task-new">+ 업무</a></div>
+      </div>
+      <p class="field__hint">받은 배정 제안이 없으면 ① 그룹은 표시하지 않습니다. 그룹마다 마감일이 가까운 순, 마감일 없는 업무는 뒤입니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     C4 요청함 — 팀장 김민지 화면
+     ===================================================== -->
+<section class="screen" id="inbox" aria-labelledby="inbox-title">
+  <p class="screen-label"><strong>C4 요청함</strong> · 팀장 김민지 화면 · 남은 시간이 적은 순</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <details class="dropdown">
+        <summary class="btn">캡스톤 디자인 3조 ▾</summary>
+        <div class="dropdown__menu">
+          <a class="dropdown__item" href="#inbox"><strong>캡스톤 디자인 3조</strong><span class="sub">보는 중</span></a>
+          <div class="dropdown__sep"></div>
+          <a class="dropdown__item" href="#teams">팀 목록 전체</a>
+        </div>
+      </details>
+      <span class="topbar__user">김민지 · 팀장</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <nav class="tabs" aria-label="팀 메뉴">
+      <a class="tab" href="#home">홈</a>
+      <a class="tab" href="#dashboard">대시보드</a>
+      <a class="tab" href="#votes">투표 <span class="badge badge--info">1</span></a>
+      <a class="tab" href="#log">활동 기록</a>
+      <a class="tab" href="#team">팀</a>
+      <a class="tab is-active" href="#inbox">요청함 <span class="badge badge--danger">3</span></a>
+    </nav>
+    <div class="banners">
+      <a class="banner banner--danger" href="#inbox">처리할 요청 3건 · 가장 급한 요청 남은 <strong>01:15</strong>. 12시간이 지나면 팀원 투표로 넘어갑니다<span class="banner__go">요청함</span></a>
+    </div>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="inbox-title">요청함</h1>
+      <span class="sub">담당 요청 · 팀 삭제 요청 · 팀원 내보내기 요청</span>
+      <div class="toolbar__right"><span class="sub">12시간 안에 처리하지 않으면 팀원 투표로 넘어갑니다</span></div>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="gt">
+      <table class="table">
+        <thead>
+          <tr><th style="width:130px">종류</th><th>대상</th><th style="width:110px">요청자</th><th style="width:130px">요청 시각</th><th style="width:110px">남은 시간</th><th style="width:240px; text-align:right">동작</th></tr>
+        </thead>
+        <tbody>
+          <tr class="is-danger">
+            <td><span class="pill pill--kind pill--todo">담당 요청</span></td>
+            <td><a class="task-name" href="#task-detail">참고 문헌 정리</a></td>
+            <td>박하은</td>
+            <td class="num">12/22 09:10</td>
+            <td><span class="due due--danger">01:15</span></td>
+            <td class="actions"><button class="btn btn--primary" type="button">승인</button> <button class="btn" type="button">거절</button></td>
+          </tr>
+          <tr class="is-warn">
+            <td><span class="pill pill--kind pill--danger">팀원 내보내기</span></td>
+            <td>정유나<span class="task-sub">접수를 거부할 수 없습니다. 12시간이 지나면 자동으로 투표가 시작됩니다</span></td>
+            <td>최도윤</td>
+            <td class="num">12/22 12:40</td>
+            <td><span class="due due--warn">05:30</span></td>
+            <td class="actions"><a class="btn btn--primary" href="#votes">접수하고 투표 시작</a></td>
+          </tr>
+          <tr>
+            <td><span class="pill pill--kind pill--todo">담당 요청</span></td>
+            <td><a class="task-name" href="#task-detail">참고 문헌 정리</a><span class="task-sub">같은 업무의 공동 담당 요청은 각각 승인할 수 있습니다</span></td>
+            <td>이서준</td>
+            <td class="num">12/22 18:00</td>
+            <td><span class="due due--time">10:02</span></td>
+            <td class="actions"><button class="btn btn--primary" type="button">승인</button> <button class="btn" type="button">거절</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="examples">
+      <p class="examples__title">[거절]을 누르면 나오는 창 · 예외 상태</p>
+      <div class="examples__grid">
+        <div class="confirm">
+          <div class="confirm__body">
+            <p class="confirm__title">담당 요청 거절 · 참고 문헌 정리 (박하은)</p>
+            <label class="field" style="margin:0">
+              <span class="field__label">거절 사유 (선택) <span class="wf-note">입력 방식 Q2</span></span>
+              <textarea class="textarea" placeholder="요청자에게 보여 줍니다"></textarea>
+            </label>
+          </div>
+          <div class="confirm__foot"><button class="btn" type="button">취소</button><button class="btn btn--primary" type="button">거절하기</button></div>
+        </div>
+        <div class="empty">처리할 요청이 없습니다.</div>
+        <div class="alert">이미 처리되었거나 요청자가 취소한 요청입니다. 목록을 새로 고쳤습니다. <span class="wf-note">E6</span></div>
+        <div class="alert alert--danger">팀장만 이용할 수 있는 화면입니다. <a class="btn" href="#home">홈으로</a> <span class="wf-note">E2 · 팀원이 주소로 접근</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     C5 대시보드
+     ===================================================== -->
+<section class="screen" id="dashboard" aria-labelledby="dashboard-title">
+  <p class="screen-label"><strong>C5 대시보드</strong> · 이서준(팀원) · 요약 칸 한 줄 → 두 칸 → 지연(흐리게)</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <details class="dropdown">
+        <summary class="btn">캡스톤 디자인 3조 ▾ <span class="badge badge--danger">1</span></summary>
+        <div class="dropdown__menu">
+          <a class="dropdown__item" href="#dashboard"><strong>캡스톤 디자인 3조</strong><span class="sub">보는 중</span></a>
+          <a class="dropdown__item" href="#home">데이터베이스 실습 2팀 <span class="badge badge--danger">응답 필요 2</span></a>
+          <div class="dropdown__sep"></div>
+          <a class="dropdown__item" href="#teams">팀 목록 전체</a>
+        </div>
+      </details>
+      <span class="topbar__user">이서준 · 팀원</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <nav class="tabs" aria-label="팀 메뉴">
+      <a class="tab" href="#home">홈</a>
+      <a class="tab is-active" href="#dashboard">대시보드</a>
+      <a class="tab" href="#votes">투표 <span class="badge badge--warn">2</span></a>
+      <a class="tab" href="#log">활동 기록</a>
+      <a class="tab" href="#team">팀</a>
+    </nav>
+    <div class="banners">
+      <a class="banner banner--danger" href="#home-offers">배정 제안 1건. 남은 시간 <strong>02:40</strong><span class="banner__go">응답하기</span></a>
+      <a class="banner banner--warn" href="#votes">참여하지 않은 투표 2건 · 가장 급한 투표 남은 <strong>05:10</strong><span class="banner__go">투표 보기</span></a>
+    </div>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="dashboard-title">대시보드</h1>
+      <select class="select select--auto" aria-label="담당자 필터">
+        <option selected>담당자: 전체</option><option>김민지</option><option>이서준</option><option>박하은</option><option>최도윤</option><option>정유나</option>
+      </select>
+      <span class="wf-note">한 명 선택</span>
+      <div class="toolbar__right"><a class="btn btn--primary" href="#task-new">+ 업무</a></div>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="kpis">
+      <a class="kpi kpi--done" href="#dashboard">
+        <p class="kpi__label">진행률 (완료 ÷ 진행 중인 업무)</p>
+        <p class="kpi__value">2 / 9 <span style="font-size:16px">22%</span></p>
+        <div class="progress"><div class="progress__bar" style="width:22%"></div></div>
+      </a>
+      <a class="kpi kpi--progress" href="#dashboard">
+        <p class="kpi__label">진행 중</p>
+        <p class="kpi__value">4건</p>
+      </a>
+      <a class="kpi kpi--danger" href="#dashboard">
+        <p class="kpi__label">마감 임박 (3일 이내) · D-1 이내 있음</p>
+        <p class="kpi__value">4건</p>
+      </a>
+      <a class="kpi kpi--danger" href="#dashboard">
+        <p class="kpi__label">지연</p>
+        <p class="kpi__value">1건</p>
+      </a>
+    </div>
+
+    <div class="cols-2--even cols-2">
+      <div class="block">
+        <div class="block__head">팀원별 현황 <span class="block__head-right sub">이름을 누르면 그 사람으로 필터</span></div>
+        <table class="table">
+          <thead><tr><th>팀원</th><th class="num">담당</th><th class="num">진행 중</th><th class="num">완료</th></tr></thead>
+          <tbody>
+            <tr><td><a href="#dashboard">김민지</a> <span class="sub">팀장</span></td><td class="num">2</td><td class="num">0</td><td class="num">2</td></tr>
+            <tr><td><a href="#dashboard">이서준</a></td><td class="num">4</td><td class="num">2</td><td class="num">1</td></tr>
+            <tr><td><a href="#dashboard">박하은</a></td><td class="num">3</td><td class="num">1</td><td class="num">0</td></tr>
+            <tr><td><a href="#dashboard">최도윤</a></td><td class="num">1</td><td class="num">1</td><td class="num">0</td></tr>
+            <tr><td><a href="#dashboard">정유나</a></td><td class="num">2</td><td class="num">1</td><td class="num">0</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="block" id="dash-soon">
+        <div class="block__head">마감 임박 <span class="count">4</span><span class="block__head-right sub">D-1·당일 빨강 · D-2·D-3 주황</span></div>
+        <table class="table">
+          <thead><tr><th>업무명</th><th>담당자</th><th>마감일</th><th>남은 기간</th></tr></thead>
+          <tbody>
+            <tr class="is-danger is-today"><td><a class="task-name" href="#task-detail">인터뷰 질문지 작성</a></td><td>이서준</td><td class="num">12/22</td><td><span class="due due--danger">오늘 마감</span></td></tr>
+            <tr class="is-danger"><td><a class="task-name" href="#task-detail">인터뷰 대상 섭외</a></td><td>최도윤</td><td class="num">12/23</td><td><span class="due due--danger">D-1</span></td></tr>
+            <tr class="is-warn"><td><a class="task-name" href="#task-detail">자료 조사 보고서</a></td><td>이서준, 박하은</td><td class="num">12/24</td><td><span class="due due--warn">D-2</span></td></tr>
+            <tr class="is-warn"><td><a class="task-name" href="#task-detail">경쟁 서비스 비교표</a></td><td>박하은</td><td class="num">12/25</td><td><span class="due due--warn">D-3</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="block dim" id="dash-late" style="margin-top:16px">
+      <div class="block__head">지연 <span class="count">1</span><span class="block__head-right sub">하단에 흐릿하게 (F11)</span></div>
+      <table class="table">
+        <thead><tr><th>업무명</th><th>담당자</th><th>마감일</th><th>남은 기간</th></tr></thead>
+        <tbody>
+          <tr><td><a class="task-name" href="#task-detail">회의록 정리</a></td><td>정유나</td><td class="num">12/21</td><td><span class="due due--danger">지연 1일</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="examples">
+      <p class="examples__title">빈 상태 예시</p>
+      <div class="examples__grid">
+        <div class="empty">아직 진행 중인 업무가 없습니다.<br>담당자가 정해진 업무부터 진행률에 포함됩니다.</div>
+        <div class="empty">해당 업무 없음</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     C6 투표
+     ===================================================== -->
+<section class="screen" id="votes" aria-labelledby="votes-title">
+  <p class="screen-label"><strong>C6 투표</strong> · 이서준(팀원) · 카드 위쪽 띠: 남은 시간 색 · 집계 숫자만 공개</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <details class="dropdown">
+        <summary class="btn">캡스톤 디자인 3조 ▾ <span class="badge badge--danger">1</span></summary>
+        <div class="dropdown__menu">
+          <a class="dropdown__item" href="#votes"><strong>캡스톤 디자인 3조</strong><span class="sub">보는 중</span></a>
+          <a class="dropdown__item" href="#home">데이터베이스 실습 2팀 <span class="badge badge--danger">응답 필요 2</span></a>
+          <div class="dropdown__sep"></div>
+          <a class="dropdown__item" href="#teams">팀 목록 전체</a>
+        </div>
+      </details>
+      <span class="topbar__user">이서준 · 팀원</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <nav class="tabs" aria-label="팀 메뉴">
+      <a class="tab" href="#home">홈</a>
+      <a class="tab" href="#dashboard">대시보드</a>
+      <a class="tab is-active" href="#votes">투표 <span class="badge badge--warn">2</span></a>
+      <a class="tab" href="#log">활동 기록</a>
+      <a class="tab" href="#team">팀</a>
+    </nav>
+    <div class="banners">
+      <a class="banner banner--danger" href="#home-offers">배정 제안 1건. 남은 시간 <strong>02:40</strong><span class="banner__go">응답하기</span></a>
+      <a class="banner banner--info" href="#votes">다음 팀장을 정하는 중입니다 · 지원 마감 <strong>09:12</strong><span class="banner__go">보기</span></a>
+    </div>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="votes-title">투표</h1>
+      <span class="sub">끝난 투표의 결과는 활동 기록에 남습니다</span>
+      <span class="wf-note">끝난 투표 목록 위치 Q3</span>
+    </div>
+  </div>
+
+  <div class="page">
+    <h2 class="section-title">내가 할 투표 <span class="count">3</span></h2>
+    <div class="vote-grid">
+      <article class="vote vote--warn">
+        <div class="vote__head">
+          <span class="pill pill--kind pill--danger">팀원 내보내기</span>
+          <h3 class="vote__title">대상 정유나</h3>
+          <span class="vote__time due due--warn">남은 05:10</span>
+        </div>
+        <p class="vote__meta">찬반 · 요청 최도윤 · 투표 <span class="dots">●●○○</span> 2 / 4명 · 투표권: 대상자를 뺀 전원</p>
+        <p class="vote__result"><b>가결되면:</b> 정유나 님이 팀에서 나가고, 완료하지 않은 업무 2건이 자동 배정됩니다. 같은 팀에 다시 참여할 수 없습니다.</p>
+        <div class="vote__actions"><button class="btn btn--primary" type="button">찬성</button><button class="btn" type="button">반대</button></div>
+      </article>
+
+      <article class="vote vote--info">
+        <div class="vote__head">
+          <span class="pill pill--kind pill--info">팀장 대신 처리</span>
+          <h3 class="vote__title">담당 요청 · 데이터 시각화</h3>
+          <span class="vote__time due due--time">남은 21:05</span>
+        </div>
+        <p class="vote__meta">팀장이 12시간 동안 처리하지 않아 넘어온 요청 · 요청 박하은 · 투표 1 / 4명</p>
+        <p class="vote__result"><b>가결되면:</b> 박하은 님이 '데이터 시각화'의 담당자가 됩니다.</p>
+        <div class="vote__actions"><button class="btn btn--primary" type="button">찬성</button><button class="btn" type="button">반대</button><a class="btn btn--link" href="#task-detail">업무 보기</a></div>
+      </article>
+
+      <article class="vote vote--info">
+        <div class="vote__head">
+          <span class="pill pill--kind pill--info">팀장 교체 · 지원</span>
+          <h3 class="vote__title">다음 팀장 지원</h3>
+          <span class="vote__time due due--time">지원 마감 09:12</span>
+        </div>
+        <p class="vote__meta">지원자 1명: 박하은 · 2명 이상이면 선출 투표, 1명이면 바로 확정</p>
+        <p class="vote__result"><b>지원하면:</b> 선출 투표의 후보가 됩니다.</p>
+        <div class="vote__actions"><button class="btn btn--primary" type="button">지원하기</button></div>
+      </article>
+    </div>
+
+    <h2 class="section-title">다른 진행 중인 투표 <span class="count">2</span></h2>
+    <div class="vote-grid">
+      <article class="vote vote--danger">
+        <div class="vote__head">
+          <span class="pill pill--kind pill--warn">동률 재확인</span>
+          <h3 class="vote__title">팀 삭제 · 결과가 동률입니다</h3>
+          <span class="vote__time due due--danger">남은 02:10</span>
+        </div>
+        <p class="vote__meta">찬성 2 · 반대 2 · 내 표: <span class="pill pill--voted">투표함</span></p>
+        <p class="vote__result"><b>바꾸는 사람이 없으면:</b> 12시간 동안 재투표합니다. 가결되면 팀이 모든 팀원 화면에서 사라집니다(30일 보관 후 삭제).</p>
+        <div class="vote__actions"><button class="btn" type="button">그대로 두기</button><button class="btn btn--primary" type="button">표 바꾸기</button></div>
+      </article>
+
+      <article class="vote">
+        <div class="vote__head">
+          <span class="pill pill--kind pill--todo">팀원 내보내기</span>
+          <h3 class="vote__title">대상 이서준(나)</h3>
+          <span class="vote__time due due--time">남은 15:00</span>
+        </div>
+        <p class="vote__meta">투표 3 / 4명</p>
+        <p class="vote__result">투표권이 없습니다. <span class="wf-note">대상자 본인에게 보이는 모습</span></p>
+      </article>
+    </div>
+
+    <div class="examples">
+      <p class="examples__title">예외 상태</p>
+      <div class="examples__grid">
+        <div class="empty">진행 중인 투표가 없습니다.</div>
+        <div class="alert">이미 마감된 투표입니다. <span class="wf-note">E6</span></div>
+        <div class="alert">응답자가 없어 부결되었습니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     C7 활동 기록
+     ===================================================== -->
+<section class="screen" id="log" aria-labelledby="log-title">
+  <p class="screen-label"><strong>C7 활동 기록</strong> · 시각 | 구분 | 사람 | 내용 · 처음 50줄</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <details class="dropdown">
+        <summary class="btn">캡스톤 디자인 3조 ▾</summary>
+        <div class="dropdown__menu"><a class="dropdown__item" href="#teams">팀 목록 전체</a></div>
+      </details>
+      <span class="topbar__user">이서준 · 팀원</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <nav class="tabs" aria-label="팀 메뉴">
+      <a class="tab" href="#home">홈</a>
+      <a class="tab" href="#dashboard">대시보드</a>
+      <a class="tab" href="#votes">투표 <span class="badge badge--warn">2</span></a>
+      <a class="tab is-active" href="#log">활동 기록</a>
+      <a class="tab" href="#team">팀</a>
+    </nav>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="log-title">활동 기록</h1>
+      <span class="sub">최신 기록이 위에 옵니다. 기록은 수정하거나 삭제할 수 없습니다.</span>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="gt">
+      <table class="table">
+        <thead><tr><th style="width:80px">시각</th><th style="width:110px">구분</th><th style="width:150px">사람</th><th>내용</th></tr></thead>
+        <tbody>
+          <tr class="date-row"><td colspan="4">12월 22일</td></tr>
+          <tr><td class="num">18:02</td><td><span class="pill pill--kind pill--todo">업무 진행</span></td><td>박하은</td><td><a href="#task-detail">자료 조사 보고서</a> 상태를 <span class="pill pill--progress">진행 중</span>으로 바꿨습니다.</td></tr>
+          <tr><td class="num">14:30</td><td><span class="pill pill--kind pill--todo">업무 진행</span></td><td>김민지 <span class="sub">대신 변경</span></td><td>최도윤 님의 <a href="#task-detail">인터뷰 대상 섭외</a> 상태를 <span class="pill pill--progress">진행 중</span>으로 바꿨습니다.</td></tr>
+          <tr><td class="num">11:15</td><td><span class="pill pill--kind pill--todo">업무 진행</span></td><td>이서준</td><td>자동 배정된 <a href="#task-detail">발표 리허설 녹화</a>를 거부했습니다.</td></tr>
+          <tr class="is-info"><td class="num">10:00</td><td><span class="pill pill--kind pill--info">팀 운영</span></td><td>(탈퇴한 팀원)</td><td>팀을 나갔습니다. 완료하지 않은 업무 2건이 자동 배정되었습니다.</td></tr>
+          <tr class="date-row"><td colspan="4">12월 21일</td></tr>
+          <tr class="is-info"><td class="num">22:40</td><td><span class="pill pill--kind pill--info">팀 운영</span></td><td>—</td><td>투표 결과: 팀 삭제 요청이 부결되었습니다(찬성 1 · 반대 3).</td></tr>
+          <tr><td class="num">16:05</td><td><span class="pill pill--kind pill--todo">업무 진행</span></td><td>김민지</td><td>프로토타입 제작을 <span class="pill pill--done">완료</span>했습니다. <span class="wf-note">삭제된 업무는 링크 없이 이름만</span></td></tr>
+          <tr class="is-info"><td class="num">09:20</td><td><span class="pill pill--kind pill--info">팀 운영</span></td><td>정유나</td><td>팀에 참여했습니다.</td></tr>
+        </tbody>
+      </table>
+      <button class="gt-more" type="button">더 보기</button>
+    </div>
+    <div class="examples">
+      <p class="examples__title">빈 상태</p>
+      <div class="empty">아직 기록이 없습니다.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================
+     C8 팀
+     ===================================================== -->
+<section class="screen" id="team" aria-labelledby="team-title">
+  <p class="screen-label"><strong>C8 팀</strong> · 왼쪽 팀원 표, 오른쪽 역할별 영역, 맨 아래 위험 영역 · 점선 표는 보이는 역할</p>
+  <div class="app-head">
+    <header class="topbar">
+      <span class="topbar__brand">팀플랜</span>
+      <details class="dropdown">
+        <summary class="btn">캡스톤 디자인 3조 ▾</summary>
+        <div class="dropdown__menu"><a class="dropdown__item" href="#teams">팀 목록 전체</a></div>
+      </details>
+      <span class="topbar__user">이서준 · 팀원</span>
+      <a class="btn btn--link" href="#login">로그아웃</a>
+    </header>
+    <nav class="tabs" aria-label="팀 메뉴">
+      <a class="tab" href="#home">홈</a>
+      <a class="tab" href="#dashboard">대시보드</a>
+      <a class="tab" href="#votes">투표 <span class="badge badge--warn">2</span></a>
+      <a class="tab" href="#log">활동 기록</a>
+      <a class="tab is-active" href="#team">팀</a>
+    </nav>
+    <div class="toolbar">
+      <h1 class="toolbar__title" id="team-title">캡스톤 디자인 3조</h1>
+      <span class="sub">5 / 6명</span>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="cols-2">
+      <div class="block">
+        <div class="block__head">팀원 <span class="count">5</span></div>
+        <table class="table">
+          <thead><tr><th>이름</th><th>역할</th><th>상태</th><th style="text-align:right">동작</th></tr></thead>
+          <tbody>
+            <tr><td>김민지</td><td>팀장</td><td></td><td class="actions"></td></tr>
+            <tr><td>이서준 (나)</td><td>팀원</td><td></td><td class="actions"></td></tr>
+            <tr class="is-info"><td>박하은</td><td>팀원</td><td><span class="pill pill--info">내가 보낸 내보내기 요청 · 접수 대기</span></td><td class="actions"><button class="btn" type="button">요청 취소</button></td></tr>
+            <tr><td>최도윤</td><td>팀원</td><td></td><td class="actions"><a class="btn" href="#team">내보내기 요청</a></td></tr>
+            <tr class="is-warn"><td>정유나</td><td>팀원</td><td><span class="pill pill--warn">내보내기 투표 진행 중 · 남은 05:10</span></td><td class="actions"><a class="btn btn--link" href="#votes">투표 보기</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="block">
+          <div class="block__head">초대 <span class="wf-note">팀장에게만 · 팀장 공백 시 Q9</span></div>
+          <div class="block__body">
+            <dl class="info-rows">
+              <dt>초대 링크</dt><dd class="row"><input class="input grow" readonly value="https://teamplan.example/invite/a8f3k2"><button class="btn" type="button">복사</button></dd>
+              <dt>초대 코드</dt><dd class="row"><input class="input grow" readonly value="K7Q2-MX"><button class="btn" type="button">복사</button></dd>
+              <dt>유효기간</dt><dd class="row"><select class="select select--auto"><option>1일</option><option selected>7일</option><option>무기한</option></select><button class="btn" type="button">변경</button><span class="sub">남은 5일 3시간</span></dd>
+            </dl>
+            <div class="row" style="margin-top:12px"><button class="btn btn--danger" type="button">재발급</button><span class="sub">기존 링크와 코드는 바로 사용할 수 없게 됩니다</span></div>
+          </div>
+        </div>
+
+        <div class="block">
+          <div class="block__head">팀장 내보내기 <span class="wf-note">팀장을 뺀 팀원에게만</span></div>
+          <div class="block__body">
+            <p class="sub" style="margin-bottom:8px">팀장을 뺀 팀원의 과반수가 요청하면 투표 없이 바로 팀장이 내보내지고 새 팀장 선출이 시작됩니다.</p>
+            <div class="row">
+              <span class="pill pill--info">요청함</span>
+              <button class="btn" type="button">요청 취소</button>
+              <span class="sub">요청 1명 / 과반 3명 · 남은 <b class="num">20:10</b></span>
+              <span class="wf-note">요청 수 공개 Q10</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="block">
+          <div class="block__head">팀장 교체 <span class="wf-note">팀장에게만</span></div>
+          <div class="block__body row">
+            <span class="sub">투표 시간</span>
+            <select class="select select--auto"><option>1시간</option><option>6시간</option><option>12시간</option><option selected>24시간</option></select>
+            <button class="btn" type="button">교체 시작</button>
+            <span class="sub">지원 12시간 뒤 투표</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="block block--danger" style="margin-top:16px">
+      <div class="block__head">팀 삭제와 나가기</div>
+      <div class="block__body stack">
+        <div class="row"><button class="btn btn--danger" type="button">팀 삭제 요청</button><span class="sub">팀원: 팀장이 접수하거나 12시간이 지나면 투표 · 팀장: 바로 투표 · 혼자 남은 팀장: 확인 후 바로 삭제</span></div>
+        <div class="row"><a class="btn btn--danger" href="#team">팀 나가기</a><span class="sub">팀장은 팀장 교체를 마친 뒤 나갈 수 있습니다</span> <span class="wf-note">팀장에게 숨김/비활성 Q5</span></div>
+      </div>
+    </div>
+
+    <div class="examples" id="team-confirm">
+      <p class="examples__title">확인 창에 영향 미리 보기 (ui-spec 1-3)</p>
+      <div class="examples__grid">
+        <div class="confirm">
+          <div class="confirm__body">
+            <p class="confirm__title">팀에서 나갈까요?</p>
+            <p>캡스톤 디자인 3조에서 나갑니다.</p>
+            <p class="confirm__impact">완료하지 않은 업무 3건이 다른 팀원에게 자동 배정됩니다.</p>
+          </div>
+          <div class="confirm__foot"><a class="btn" href="#team">취소</a><a class="btn btn--danger-fill" href="#teams">나가기</a></div>
+        </div>
+        <div class="confirm">
+          <div class="confirm__body">
+            <p class="confirm__title">최도윤 님 내보내기를 요청할까요?</p>
+            <p>팀장이 접수하거나 12시간이 지나면 투표가 시작됩니다.</p>
+            <p class="confirm__impact">가결되면 최도윤 님의 완료하지 않은 업무 1건이 자동 배정됩니다.</p>
+          </div>
+          <div class="confirm__foot"><a class="btn" href="#team">취소</a><a class="btn btn--danger-fill" href="#team">요청하기</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- =====================================================
+     C2 업무 상세 (오른쪽 패널)
+     ===================================================== -->
+<div class="overlay" id="task-detail">
+  <a class="overlay__dim" href="#home" aria-label="닫기"></a>
+  <aside class="panel" aria-labelledby="detail-title">
+    <p class="screen-label"><strong>C2 업무 상세</strong> · 이서준(담당자)이 보는 모습</p>
+    <div class="panel__head">
+      <h2 class="panel__title" id="detail-title">자료 조사 보고서</h2>
+      <a class="btn" href="#home">닫기</a>
+    </div>
+    <div class="panel__body">
+      <dl class="info-rows">
+        <dt>마감일</dt><dd>12/24 <span class="due due--warn">D-2</span></dd>
+        <dt>업무 상태</dt><dd><span class="pill pill--progress">진행 중</span> <span class="sub">담당자별 상태로 자동 계산</span></dd>
+        <dt>위치</dt><dd>진행 중인 업무</dd>
+        <dt>등록자</dt><dd>김민지</dd>
+        <dt>설명</dt><dd>주제 관련 국내외 사례 5건 이상 조사, 출처 표기</dd>
+      </dl>
+
+      <div class="panel__section">
+        <p class="panel__section-title">담당자별 상태</p>
+        <table class="table">
+          <tbody>
+            <tr>
+              <td>이서준 (나)</td>
+              <td><select class="select select--auto" aria-label="내 상태"><option>할 일</option><option selected>진행 중</option><option>완료</option></select></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>박하은</td>
+              <td><span class="pill pill--todo">할 일</span></td>
+              <td class="actions"><span class="wf-note">팀장: 대신 변경 · [빼기]</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel__section">
+        <p class="panel__section-title">다른 역할에서 보이는 버튼 <span class="wf-note">설계 메모</span></p>
+        <ul class="stack sub">
+          <li class="row"><button class="btn btn--primary" type="button">담당 요청</button> 팀장을 뺀 팀원 중 담당자가 아니고 요청 중이 아닌 사람</li>
+          <li class="row"><span class="pill pill--info">요청 중</span><button class="btn" type="button">요청 취소</button> 요청을 보낸 사람(처리 전까지)</li>
+          <li class="row"><button class="btn btn--primary" type="button">내가 맡기</button> 팀장 · 승인 없이 바로 담당자 <span class="wf-note">사용자 결정</span></li>
+          <li class="row"><select class="select select--auto"><option>팀원 선택</option><option>최도윤</option><option>정유나</option></select><button class="btn" type="button">배정 제안</button> 팀장</li>
+          <li class="row"><button class="btn btn--danger" type="button">거부</button> 자동 배정으로 받은 담당자 본인</li>
+          <li class="row"><button class="btn btn--danger" type="button">삭제</button> 팀장·등록자 · 확인 창 "걸린 요청·제안 N건이 함께 취소됩니다"</li>
+        </ul>
+      </div>
+
+      <div class="panel__section examples">
+        <p class="examples__title">예외 상태</p>
+        <div class="stack">
+          <div class="alert">삭제된 업무입니다. <span class="wf-note">E6</span></div>
+          <div class="alert alert--danger">이 작업을 할 권한이 없습니다. <span class="wf-note">E2</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel__foot">
+      <a class="btn" href="#task-new">수정</a>
+      <span class="sub" style="align-self:center">이서준에게 보이는 버튼</span>
+    </div>
+  </aside>
+</div>
+
+<!-- =====================================================
+     C3 업무 등록 (모달)
+     ===================================================== -->
+<div class="overlay" id="task-new">
+  <a class="overlay__dim" href="#home" aria-label="닫기"></a>
+  <div class="modal" role="dialog" aria-labelledby="new-title">
+    <p class="screen-label"><strong>C3 업무 등록</strong> · 수정할 때도 같은 모달</p>
+    <h2 class="modal__head" id="new-title">업무 등록</h2>
+    <div class="modal__body">
+      <label class="field">
+        <span class="field__label">제목 (필수)</span>
+        <input class="input input--error" value="">
+        <span class="field__error">제목을 입력해 주세요.</span>
+      </label>
+      <label class="field">
+        <span class="field__label">설명</span>
+        <textarea class="textarea"></textarea>
+      </label>
+      <label class="field">
+        <span class="field__label">마감일 (선택)</span>
+        <input class="input" type="date" min="2026-12-22" style="width:180px">
+        <span class="field__hint">오늘 이후 날짜만 고를 수 있습니다.</span>
+      </label>
+      <label class="field">
+        <span class="field__label">배정 제안 보낼 팀원 (선택) <span class="wf-note">팀장에게만 · 여러 명 Q4</span></span>
+        <select class="select"><option>선택 안 함</option><option>이서준</option><option>박하은</option><option>최도윤</option><option>정유나</option></select>
+        <span class="field__hint">받은 팀원이 수락해야 담당자가 됩니다. 24시간 동안 응답하지 않으면 팀에서 자동으로 퇴출됩니다.</span>
+      </label>
+      <p class="alert alert--info">담당자가 정해질 때까지 '담당자 없는 업무'에 들어갑니다.</p>
+      <div class="examples">
+        <p class="examples__title">입력한 내용이 있는데 [취소]·바깥 클릭·Esc로 닫을 때</p>
+        <div class="confirm">
+          <div class="confirm__body"><p class="confirm__title">작성 중인 내용이 사라집니다. 닫을까요?</p></div>
+          <div class="confirm__foot"><button class="btn" type="button">계속 작성</button><a class="btn btn--primary" href="#home">닫기</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <a class="btn" href="#home">취소</a>
+      <a class="btn btn--primary" href="#home">저장</a>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
