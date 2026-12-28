@@ -1,6 +1,7 @@
 # 팀플랜 v1 시스템 설계 (아키텍처)
 
 > 기술 스택: **Next.js(프론트엔드) + Spring Boot · Spring Data JPA(백엔드) + MySQL(DB)** (사용자 결정 2026-12-23)
+> 세부 기술과 코드 작성 규칙: Java 21, Spring Boot 4.1.x 안정 버전, Gradle Groovy, Lombok / Next.js App Router, React, JavaScript, CSS, npm / DB 연동 단계에 MySQL 8 + Spring Data JPA. 클래스 구조·문법·Lombok 사용법은 `CLAUDE.md` "개발 업무"를 따릅니다 (사용자 결정 2026-12-24)
 > 이 문서는 **구조만** 다룹니다. 범위는 `docs/prd.md`, 기능 규칙과 정책은 `docs/features.md`, 화면은 `docs/ui-spec.md`, 모양은 `docs/design-guide.md`를 따릅니다. 이 문서는 새 정책을 만들지 않습니다.
 > 개발 기술 결정(T1~T11)은 9장에 모았습니다. T1~T10은 사용자가 정했고(2026-12-23), 남은 것은 `[확인 필요 T11]`뿐입니다. 기획 쪽 미결 질문(`[확인 필요 Qn]`, ui-spec 9-1)과 번호를 따로 씁니다.
 > 테이블 설계의 기준 문서는 `docs/erd.md`입니다. 4장은 요약입니다.
@@ -41,8 +42,8 @@
 
 ```
 team-project-manager/
-├─ frontend/     Next.js (App Router, TypeScript)   ← 화면 코드
-├─ backend/      Spring Boot (Java 17 이상, Gradle)  ← API 코드
+├─ frontend/     Next.js (App Router, JavaScript, npm)                       ← 화면 코드
+├─ backend/      Spring Boot 4.1.x (Java 21, Gradle Groovy, Lombok)          ← API 코드
 ├─ docs/         기획·디자인·설계 문서 (기존)
 └─ prototype/    HTML 프로토타입 (기존, 화면 참고용으로 유지)
 ```
@@ -56,14 +57,17 @@ team-project-manager/
 | `app/(auth)/login`, `signup`, `verify`, `password/forgot`, `password/reset` | 계정 화면 | A1~A5 |
 | `app/invite/[token]` | 초대 링크 열기 | B1 |
 | `app/teams`, `app/teams/new` | 내 팀 목록(초대 코드 입력 포함), 팀 만들기 | B2, B3 |
-| `app/teams/[teamId]/layout.tsx` | 팀 공통 틀: 상단바·탭·배너·도구줄, 배지 폴링 | C0 |
+| `app/teams/[teamId]/layout.js` | 팀 공통 틀: 상단바·탭·배너·도구줄, 배지 폴링 | C0 |
 | `app/teams/[teamId]/home`, `dashboard`, `votes`, `log`, `team`, `inbox`, `kanban` | 팀 안 탭 화면 | C1, C5, C6, C7, C8, C4, C9(선택) |
 | `components/task/TaskDetailPanel`, `TaskFormModal` | 화면 위에 띄우는 패널과 모달. 주소의 쿼리 문자열(예: `?task=123`, `?new=1`)로 열고 닫습니다 | C2, C3 |
 | `components/ui/` | 공통 요소: 버튼, 알약, 배지, 배너, 열 고정 표, 그룹 머리, 확인 창, 빈 상태 | design-guide 5장 |
-| `lib/api.ts` | fetch 묶음: `/api` 경로, Access 토큰을 메모리에 두고 `Authorization` 헤더에 붙이기, 401이면 `/api/auth/refresh`로 한 번 재발급 후 다시 시도, 오류 응답을 E1~E7로 바꾸기 | 6장 |
-| `lib/time.ts` | 서버가 준 `serverTime`과 기한 시각으로 남은 시간 카운트다운 | 1-2 |
-| `types/` | API 응답 타입(백엔드 응답 DTO와 같은 모양) | — |
+| `lib/api.js` | `fetch` 묶음: `/api` 경로, Access 토큰을 메모리에 두고 `Authorization` 헤더에 붙이기, 401이면 `/api/auth/refresh`로 한 번 재발급 후 다시 시도, 오류 응답을 E1~E7로 바꾸기. 별도 HTTP 요청 라이브러리는 쓰지 않습니다 | 6장 |
+| `lib/time.js` | 서버가 준 `serverTime`과 기한 시각으로 남은 시간 카운트다운 | 1-2 |
 | `styles/` | `prototype/styles.css`에서 옮긴 CSS. 변수 이름은 design-guide 10장 그대로 | design-guide |
+
+- 언어는 JavaScript입니다. 응답 모양은 따로 타입 파일을 두지 않고 `docs/api-spec.md`를 기준으로 합니다.
+- 화면은 프로토타입의 HTML·CSS 디자인을 유지하면서 React 컴포넌트로 옮깁니다. `useState`, `useEffect`, 이벤트 처리, `fetch`를 우선 쓰고, UI 라이브러리는 쓰지 않습니다.
+- 실패한 응답은 성공처럼 보여 주지 않고 E1~E7(ui-spec 6장)로 처리합니다.
 
 - 화면 코드는 **서버가 준 값을 보여 주기만** 합니다. 예를 들어 행 색 띠, D-n, 버튼을 보일지는 응답의 계산값과 `can*` 플래그(5-3)로 정합니다.
 - 프로토타입의 `.wf-note`, `.examples`, `.proto-nav`, `.screen-label`은 옮기지 않습니다(프로토타입 전용).
@@ -80,11 +84,17 @@ com.teamplan
 ├─ leader        팀장 내보내기, 팀장 교체, 잠수 처리 (F14-3, F16, F17)
 ├─ activity      활동 기록 (F12, F18)
 ├─ view          화면 단위 조회: 홈, 대시보드, 칸반, 요청함, 배너·배지 (F9~F11, F7-2, N1)
-├─ scheduler     예약 작업 (features 0-2)
-└─ common        오류 응답, 권한 검사 도우미, 시간(KST) 계산, 메일, 보안 설정
+└─ common        오류 응답, 권한 검사, 시간(KST) 계산, 메일
 ```
 
-각 기능 패키지 안은 `controller / service / repository / dto / entity`로 나눕니다(3장).
+- 각 기능 패키지 안은 `controller / service / repository / dto / entity`로 나눕니다(3장). 필요 없는 계층 패키지는 만들지 않습니다(예: `view`에는 `entity`가 없습니다).
+  - 예: `com.teamplan.task.controller.TaskController`, `com.teamplan.task.service.TaskService`
+- `common`도 같은 계층 이름을 씁니다.
+  - `common.controller`: `@RestControllerAdvice` 하나(5-3)
+  - `common.service`: `KstClock`, `TeamPermission`, 메일 발송
+  - `common.dto`: 오류 응답(api-spec 0-4)과 여러 응답이 함께 쓰는 DTO(`UserRef`, `Due`, `TaskRow`, api-spec 0-7), 오류 코드 enum
+- **예약 작업**은 따로 `scheduler` 패키지를 두지 않습니다. 해당 기능의 `service` 패키지에 `@Scheduled` 메서드를 가진 클래스를 둡니다(예: `task.service.AssignOfferExpiryScheduler`). 이 클래스는 기한이 지난 항목을 찾아 같은 기능의 Service를 부르기만 합니다(3-5).
+- 로그인 검사(JWT)에 필요한 설정 클래스의 위치와 라이브러리는 F1 로그인을 구현할 때 정합니다. 새 라이브러리가 필요하면 그때 승인을 받습니다(CLAUDE.md 개발 업무).
 
 ---
 
@@ -94,11 +104,15 @@ com.teamplan
 
 | 계층 | 하는 일 | 하지 않는 일 |
 |---|---|---|
-| **Controller** | URL과 메서드 연결, 로그인 사용자 받기, 요청 DTO 검증(`@Valid`), Service 호출, 응답 DTO 반환 | 규칙 판단, Entity를 그대로 반환 |
-| **Service** | 권한 검사(features 0-1), 업무 규칙, `@Transactional`로 한 번에 처리, 활동 기록 남기기, 서버 계산값 만들기 | HTTP(요청·응답 객체) 다루기 |
-| **Repository** | `JpaRepository` 상속, 이름 규칙 조회 메서드, 필요할 때 `@Query`(집계, 기한이 지난 항목 찾기) | 규칙 |
-| **DTO** | 요청 DTO: 입력값과 검증 어노테이션(`@NotBlank` 등). 응답 DTO: 화면에 필요한 모양, 계산값, 버튼 가능 여부 | — |
-| **Entity** | 테이블과 연결, 자기 상태를 바꾸는 메서드(`approve()`, `cancel()`, `changeStatus()`) | API 응답으로 직접 나가기(지연 로딩 문제, 내부 열 노출 방지) |
+| **Controller** | `@RestController`. `@GetMapping`·`@PostMapping`·`@PutMapping`·`@PatchMapping`·`@DeleteMapping`으로 URL 연결, `@PathVariable`·`@RequestParam`·`@RequestBody`로 요청 받기, 요청 DTO 검증(`@Valid`), Service 호출, `ResponseEntity`와 `HttpStatus`로 api-spec의 상태 코드(200·201·204 등) 반환 | 규칙 판단, 데이터 모델을 그대로 반환 |
+| **Service** | `@Service`를 붙인 일반 클래스(인터페이스·Impl 없음). 권한 검사(features 0-1), 팀 소속·자료 존재 여부, 업무 규칙, `@Transactional`(`jakarta.transaction.Transactional`)로 한 번에 처리, 활동 기록 남기기, 서버 계산값 만들기, **getter와 `new` 생성자로 데이터 모델 ↔ DTO 직접 변환** | HTTP(요청·응답 객체) 다루기, 검증이 끝나기 전에 저장·수정 |
+| **Repository** | DB 연동 전: `@Repository` 일반 클래스에 `ArrayList`를 두고 add와 반복문으로 저장·조회. DB 연동 후: `JpaRepository<Entity, Long>`을 상속한 인터페이스. `save`, `findAll`, `findById`, `deleteById`, `findBy...` 쿼리 메서드를 우선 쓰고, 이것으로 표현할 수 없을 때만 `@Query` | 규칙 |
+| **DTO** | 일반 class + private 필드. 요청 DTO: `@Getter`, `@NoArgsConstructor`, 필요한 `@Setter`, 검증 어노테이션(`@NotBlank`, `@NotNull`, `@Size`, `@Min`, `@Max` 중 필요한 것). 응답 DTO: `@Getter`, `@AllArgsConstructor`. 화면에 필요한 모양, 계산값, 버튼 가능 여부를 담음 | record·Builder 사용, Lombok과 같은 코드 중복 작성 |
+| **Entity**(데이터 모델) | 테이블과 연결(`@Entity`, `@Id`, `@GeneratedValue(strategy = GenerationType.IDENTITY)`), `@Getter`, `@NoArgsConstructor`, 필요한 매개변수 생성자, 자기 상태를 바꾸는 의미가 분명한 수정 메서드(`approve()`, `cancel()`, `changeStatus()`) | API 응답으로 직접 나가기(지연 로딩 문제, 내부 열 노출 방지), 전체 `@Setter`·`@Data` |
+
+- Controller와 Service는 `@RequiredArgsConstructor`와 `private final` 필드로 생성자 주입을 씁니다.
+- 별도 Mapper 클래스나 매핑 프레임워크를 두지 않습니다. 여러 화면이 같은 행 모양(예: `TaskRow`)을 쓰면, 그 변환은 해당 Service의 일반 메서드로 둡니다.
+- 정해진 상태값(업무 상태, 요청 상태, 오류 코드 등)은 enum으로 표현합니다.
 
 ### 3-2. 예: 담당 요청과 요청 취소 (F7-1)
 
@@ -106,17 +120,19 @@ com.teamplan
 POST   /api/teams/{teamId}/tasks/{taskId}/assign-requests
 DELETE /api/teams/{teamId}/assign-requests/{requestId}
 
-AssignRequestController
-  └ request(teamId, taskId, loginUser)          → AssignRequestResponse
-AssignRequestService  (@Transactional)
+AssignRequestController  (@RestController, @RequiredArgsConstructor)
+  └ @PostMapping request(@PathVariable teamId, @PathVariable taskId, 로그인 사용자)
+        → ResponseEntity<AssignRequestResponse> (HttpStatus.CREATED)
+AssignRequestService  (@Service, @Transactional)
   ├ 팀원인지, 팀장이 아닌지 확인                        (0-1)
   ├ 업무가 삭제되지 않았는지, 이미 담당자인지, 이미 요청 중인지 (F7-1 처리할 수 없는 경우)
-  ├ AssignRequest 저장 (requested_at 저장 → F17의 12시간 기준)
-  └ 활동 기록은 남기지 않음                            (F7-3)
+  ├ 검사를 모두 통과한 뒤에만 AssignRequest 저장 (requested_at 저장 → F17의 12시간 기준)
+  ├ 활동 기록은 남기지 않음                            (F7-3)
+  └ new AssignRequestResponse(request.getId(), ...) 로 직접 변환
 AssignRequestRepository
-  └ existsByTaskIdAndRequesterIdAndStatus(...)
-AssignRequest (Entity)
-  └ cancel(): 대기 상태일 때만 취소로 바뀜, 아니면 예외 → 409(E6)
+  └ DB 연동 전: ArrayList를 반복문으로 찾기 / 연동 후: existsByTaskIdAndRequesterIdAndStatus(...)
+AssignRequest (데이터 모델)
+  └ cancel(): 대기 상태일 때만 취소로 바뀜. 아니면 Service가 409 ALREADY_HANDLED(E6)로 응답
 ```
 
 ### 3-3. 여러 기능이 함께 쓰는 처리
@@ -128,10 +144,12 @@ AssignRequest (Entity)
 | `TaskStatusCalculator` | 업무 전체 상태(F8 완료 기준)와 임시 목록 여부를 계산해 `task.status`·`task.unassigned`에 저장. 이 두 열을 고치는 곳은 여기뿐입니다 | 담당 배정이 바뀌는 모든 처리(배정, 상태 변경, 빼기, 거부, 나간 사람 처리) |
 | `MemberExitService` | 탈퇴·내보내기·미응답 퇴출 공통 처리 → 완료하지 않은 담당 건을 F15-2로 자동 배정 → F18 기록 | F6-5 예약 작업, F14 투표 결과, F14-3, F15-1 |
 | `AutoAssignService` | F15-2 받을 사람 고르기(공동 담당자 제외 → 업무량 → 기여도 → 먼저 참여한 순서) | `MemberExitService` |
-| `VoteEngine` | F13 마감, 집계, 응답자 0명은 부결, 동률이면 재확인(6시간)·재투표(12시간)·최종 결정 | 팀 삭제·내보내기, 잠수 투표, 팀장 선출, 예약 작업 |
+| `VoteEngine` | F13 마감, 집계, 응답자 0명은 부결, 동률이면 재확인(6시간)·재투표(12시간)·최종 결정. 결과는 투표 목적(`vote.purpose`)에 따라 if/else로 해당 Service 메서드를 직접 부릅니다(공통 인터페이스를 두지 않음) | 팀 삭제·내보내기, 잠수 투표, 팀장 선출, 예약 작업 |
 | `ActivityLogService` | 기록 추가만(수정·삭제 메서드 없음, 0-3) | 기록 대상 사건이 있는 모든 Service |
 | `KstClock` (common) | 지금 시각, KST 날짜, D-n, 마감 임박(D-0~D-3)·지연 판정(마감일 23:59 기준, 0-2) | 모든 시간 판정 |
 | `TeamPermission` (common) | 팀원인지, 팀장인지, 등록자·담당자인지 확인 | 모든 팀 Service |
+
+- 위 클래스는 모두 `@Service`를 붙인 일반 클래스입니다. 해당 기능이 처음 필요한 단계에서 만들고, 미리 만들어 두지 않습니다.
 
 ### 3-4. 화면 조회용 Service (view 패키지)
 
@@ -152,9 +170,9 @@ AssignRequest (Entity)
   - 예: 나가면 자동 배정될 업무 N건, 삭제하면 함께 취소될 요청·제안 N건.
   - 미리 보기 API(예: `GET .../leave/preview`)나 해당 조회 응답에 담아 서버가 계산합니다.
 
-### 3-5. 예약 작업 (scheduler 패키지)
+### 3-5. 예약 작업 (각 기능의 service 패키지)
 
-예약 작업 클래스는 **기한이 지난 항목을 찾아 Service를 부르기만** 합니다. 규칙은 Service에 둡니다.
+예약 작업 클래스는 **기한이 지난 항목을 찾아 Service를 부르기만** 합니다. 규칙은 Service에 둡니다. 클래스는 해당 기능의 `service` 패키지에 두고, 그 기능을 구현하는 단계에서 만듭니다(2-3).
 
 | 작업 | 찾는 조건 | 부르는 Service |
 |---|---|---|
@@ -173,7 +191,17 @@ AssignRequest (Entity)
 
 ## 4. 데이터 모델 (요약)
 
-테이블, 열, 제약, 등록·수정·삭제 규칙은 **`docs/erd.md`가 기준**입니다. Entity는 테이블마다 하나씩 만듭니다.
+테이블, 열, 제약, 등록·수정·삭제 규칙은 **`docs/erd.md`가 기준**입니다. 데이터 모델은 테이블마다 하나씩 만들고, 필드와 자료형은 erd.md와 api-spec.md에 맞춥니다(BIGINT 식별자는 `Long`).
+
+**저장 단계** (CLAUDE.md 개발 업무)
+
+| 단계 | 데이터 모델 | Repository | 테스트 데이터 |
+|---|---|---|---|
+| DB 연동 전 | 일반 class(`@Getter`, `@NoArgsConstructor`, 필요한 생성자·수정 메서드) | `@Repository` 일반 클래스 + `ArrayList`, add와 반복문으로 저장·조회, ID는 저장소가 1부터 차례로 붙임 | 서버 안에만 둠(erd.md 4장의 프로토타입 가상 데이터). 모든 Service가 같은 저장소 객체를 공유 |
+| DB 연동 후 | `@Entity` + `@Id` + `@GeneratedValue(strategy = GenerationType.IDENTITY)` | `JpaRepository<Entity, Long>` 인터페이스 | 실제 데이터가 있는 DB의 테이블·데이터는 임의로 지우거나 초기화하지 않음 |
+
+- 관계를 자바에서 어떻게 매핑할지(`@ManyToOne`으로 둘지, ID 값으로 둘지)는 DB 연동 단계에서 erd.md와 정책에 맞춰 정합니다.
+- 아래의 생성 열·CHECK·`@Version` 같은 DB 보호 장치는 DB 연동 후에만 동작합니다. 그래서 같은 규칙(중복 요청, 이미 처리됨 등)을 Service에서도 항상 검사합니다(erd.md 0-2).
 
 | 영역 | 테이블 (Entity) | 관련 기능 |
 |---|---|---|
@@ -257,7 +285,19 @@ AssignRequest (Entity)
 | 429 | 로그인 잠금, 인증 메일 재발송 제한(`retryAfter` 포함) | A1, A3 |
 | 5xx | 서버 오류 | E7 |
 
-에러 처리는 `@RestControllerAdvice` 한 곳에서 Service 예외를 위 형식으로 바꿉니다.
+에러 처리 방식
+- api-spec 0-4에 공통 오류 JSON 형식이 있으므로, `common.controller`에 `@RestControllerAdvice` **하나**를 두고 필요한 `@ExceptionHandler`만 만듭니다.
+- Service는 `org.springframework.web.server.ResponseStatusException`과 `HttpStatus`로 오류를 던집니다. 사유(reason)에는 api-spec 0-5의 오류 코드 이름을 넣습니다.
+  - 예: `throw new ResponseStatusException(HttpStatus.CONFLICT, "ALREADY_HANDLED");`
+  - 오류 코드와 화면 문구는 `common.dto`의 오류 코드 enum에 모읍니다.
+  - 별도 예외 클래스는 만들지 않습니다. 예외는 `common.dto.ValidationFailedException` 하나입니다. `ResponseStatusException`을 상속하고, Service에서 판단하는 입력란 오류(예: 과거 마감일 `PAST_DATE`)를 `fieldErrors`에 담습니다. `ResponseStatusException`은 입력란별 오류를 담을 수 없기 때문입니다.
+- `@RestControllerAdvice`의 처리
+  - `ValidationFailedException` → 400 `VALIDATION_FAILED` + 담긴 `fieldErrors`
+  - `ResponseStatusException` → 상태 코드 그대로, 사유의 코드로 `code`·`message`를 채움
+  - `@Valid` 실패(`MethodArgumentNotValidException`) → 400 `VALIDATION_FAILED` + `fieldErrors`
+  - 요청 본문 형식 오류(예: 마감일이 날짜가 아님) → 400 `VALIDATION_FAILED` + 해당 입력란의 `INVALID_FORMAT`
+  - 그 밖의 예외 → 500 `INTERNAL_ERROR`
+- 조회 실패를 200 응답의 `null`로 돌려주지 않습니다. 없는 대상은 404, 상태가 맞지 않으면 409처럼 명세의 코드로 응답합니다.
 
 ### 5-4. 시간 처리
 - DB와 서버는 KST(Asia/Seoul)로 시각을 저장하고 다룹니다(사용자 결정 2026-12-23, T9).
@@ -281,7 +321,7 @@ Next.js: Access 토큰을 메모리에 보관 ─GET /api/auth/me─▶ { 인증
    └ 없음·삭제됨·내보내짐 → /teams (B2)
 
 새로 고침·다시 접속: 메모리의 토큰이 없으므로 POST /api/auth/refresh → 새 Access 토큰 (Refresh 토큰도 새로 교체)
-Access 토큰 만료(401): lib/api.ts가 refresh를 한 번 시도 → 성공하면 원래 요청 다시 보냄 / 실패하면 E3 → A1
+Access 토큰 만료(401): lib/api.js가 refresh를 한 번 시도 → 성공하면 원래 요청 다시 보냄 / 실패하면 E3 → A1
 로그아웃: POST /api/auth/logout → 그 기기의 Refresh 토큰 무효화, 화면은 메모리의 Access 토큰 삭제
 ```
 
@@ -311,7 +351,7 @@ Next.js: 그 행만 바꿔 그림 (화면 이동 없음, F9 완료 기준)
 
 ### 6-4. 예약 작업 (F6-5 미응답 퇴출)
 ```
-@Scheduled (1분마다) OfferExpiryJob
+@Scheduled (1분마다) task.service.AssignOfferExpiryScheduler
   → AssignOfferRepository: 대기 중이고 expires_at이 지난 제안 조회
   → AssignOfferService.expire(offer)  (@Transactional)
       ├ 제안 상태를 만료로, 업무는 임시 목록에 그대로
@@ -337,7 +377,7 @@ Next.js: C0 배너·배지 갱신. 숫자가 바뀌면 보고 있는 목록도 �
 | 상태 | 둘 곳 | 이유 |
 |---|---|---|
 | 서버 데이터(업무, 투표, 기록) | 화면 컴포넌트의 React state. 화면에 들어올 때와 동작 뒤에 다시 불러옴 | 원본은 서버. 별도 상태 관리 라이브러리는 쓰지 않음 |
-| Access 토큰 | 메모리(`lib/api.ts` 안의 변수). localStorage에 두지 않음 | 토큰 탈취(XSS) 피해를 줄임. 새로 고침하면 refresh로 다시 받음 |
+| Access 토큰 | 메모리(`lib/api.js` 안의 변수). localStorage에 두지 않음 | 토큰 탈취(XSS) 피해를 줄임. 새로 고침하면 refresh로 다시 받음 |
 | 지금 보는 팀 | 주소(`/teams/{teamId}`) + 서버의 '마지막에 본 팀' | F2 |
 | 열린 패널·모달 | 주소의 쿼리 문자열 | 뒤로 가기로 닫히고, 주소를 공유할 수 있음 |
 | 담당자 필터, 그룹 접힘, [더 보기] 펼친 개수 | 팀·화면별로 `sessionStorage` (T10) | "접속한 동안 유지, 다시 접속하면 초기화"(F10, ui-spec 1-1) |
@@ -353,9 +393,11 @@ Next.js: C0 배너·배지 갱신. 숫자가 바뀌면 보고 있는 목록도 �
 
 | 구성 | 주소 | 실행 |
 |---|---|---|
-| MySQL | `localhost:3306`, DB `teamplan` | 로컬에 설치한 MySQL |
-| Spring Boot | `http://localhost:8080` | `./gradlew bootRun` (프로필 `local`) |
+| MySQL 8 | `localhost:3306`, DB `teamplan` | 로컬에 설치한 MySQL. **DB 연동 단계부터** 사용 |
+| Spring Boot 4.1.x (Java 21) | `http://localhost:8080` | IntelliJ에서 `TeamplanApplication` 실행(▶) (Gradle Groovy `build.gradle`, 프로필 `local`) |
 | Next.js | `http://localhost:3000` | `npm run dev` |
+
+- 의존성은 그 단계에 필요한 것만 추가합니다. 예: DB 연동 전에는 Web·Validation·Lombok·테스트, DB 연동 단계에 Data JPA·MySQL 드라이버, 메일 기능 단계에 Mail.
 
 ### 8-2. 연결 방식 (추천: Next.js 프록시)
 
@@ -368,7 +410,7 @@ Next.js: C0 배너·배지 갱신. 숫자가 바뀌면 보고 있는 목록도 �
 - 프론트엔드 코드는 항상 `/api/...` 상대 경로만 씁니다. 백엔드 주소는 `next.config`의 프록시 설정에만 둡니다(환경 변수 `BACKEND_URL`).
 
 ### 8-3. 설정 파일
-- 백엔드 `application-local.yml`
+- 백엔드 `application-local.yml` (DB·메일 항목은 해당 단계에서 추가)
   - DB 접속 정보, `spring.jpa.hibernate.ddl-auto=update`
   - 시간대: JDBC URL에 `connectionTimeZone=Asia/Seoul`, Hibernate `jdbc.time_zone=Asia/Seoul`. JVM은 `-Duser.timezone=Asia/Seoul`로 실행합니다.
   - JWT 서명 키, Access 토큰 유효시간(예: 30분), Refresh 토큰 유효시간(14일)
@@ -396,6 +438,7 @@ T1~T10은 사용자가 정했습니다(사용자 결정 2026-12-23).
 | T9 | 시간대 | **KST(Asia/Seoul)로 저장**. JVM, JDBC 연결, Hibernate를 모두 Asia/Seoul로 맞춤 | 세 곳 중 하나라도 다르면 9시간 차이가 생깁니다(8-3 설정). 판정은 `KstClock`에서만 합니다 |
 | T10 | 접속한 동안 유지할 화면 상태 | **`sessionStorage`** | 새로 고침해도 남고, 탭을 닫으면 초기화되어 F10과 맞습니다 |
 | T11 | 배포 환경 | `[확인 필요 T11]` 개발 후반에 결정 | T4(같은 도메인 여부), T7(운영 메일), 메일 링크 기준 주소에 영향이 있습니다 |
+| T12 | 언어·버전·빌드 | **Java 21, Spring Boot 4.1.x 안정 버전, Gradle Groovy, Lombok / Next.js App Router, React, JavaScript, CSS, npm / DB 연동 단계에 MySQL 8 + Spring Data JPA** (사용자 결정 2026-12-24) | 코드 작성 규칙(클래스 구조, 문법, Lombok, 검증·예외)은 `CLAUDE.md` "개발 업무"를 따릅니다. 처음 계획의 TypeScript와 Java 17은 이 결정으로 바뀌었습니다 |
 
 **기획 미결 질문 중 구현에 영향이 있는 것** (ui-spec 9-1)
 - Q2(거절 사유 형식) → `AssignRequest.reject_reason` 열의 형식
@@ -410,11 +453,14 @@ T1~T10은 사용자가 정했습니다(사용자 결정 2026-12-23).
 
 ## 10. 도입하지 않는 것
 
-v1에 필요하지 않아서 쓰지 않습니다.
-- Redis, 메시지 큐, WebSocket·SSE 서버: 폴링과 MySQL로 충분합니다.
+v1에 필요하지 않아서 쓰지 않습니다. 새 기술이 꼭 필요해지면 기존 방식으로 안 되는 이유를 설명하고 승인을 받습니다(CLAUDE.md 개발 업무).
+- Redis, Kafka 등 메시지 큐, WebSocket·SSE 서버: 폴링과 MySQL로 충분합니다.
+- MapStruct, ModelMapper 등 매핑 도구, 별도 Mapper 클래스: Service에서 getter와 생성자로 직접 변환합니다(3-1).
+- QueryDSL: `findBy...` 쿼리 메서드와 필요한 경우의 `@Query`로 충분합니다.
+- Service 인터페이스·Impl, 불필요한 추상 클래스·공통 제네릭 클래스, record, Builder, 복잡한 설계 패턴
+- TypeScript, UI 라이브러리, 전역 상태 관리 라이브러리, 별도 HTTP 요청 라이브러리: JavaScript, CSS, React state, `fetch`로 충분합니다.
 - spring-session(서버 세션 저장소): JWT를 쓰므로 필요 없습니다(T1·T2).
 - Flyway 등 마이그레이션 도구: `ddl-auto=update`만 씁니다(T8).
 - 별도 스케줄러 서버(Quartz 클러스터 등): `@Scheduled`와 DB 기한으로 충분합니다.
 - 외부 로그인(OAuth): 소셜 로그인은 범위 밖입니다(prd 6장).
-- 프론트엔드 상태 관리 라이브러리: React state와 fetch로 충분합니다.
 - 범위 밖 기능을 위한 저장소·서비스: 파일 저장소(첨부), 푸시 알림 등(prd 3-4, 6장)
