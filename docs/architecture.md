@@ -61,7 +61,7 @@ team-project-manager/
 | `app/teams/[teamId]/home`, `dashboard`, `votes`, `log`, `team`, `inbox`, `kanban` | 팀 안 탭 화면 | C1, C5, C6, C7, C8, C4, C9(선택) |
 | `components/task/TaskDetailPanel`, `TaskFormModal` | 화면 위에 띄우는 패널과 모달. 주소의 쿼리 문자열(예: `?task=123`, `?new=1`)로 열고 닫습니다 | C2, C3 |
 | `components/ui/` | 공통 요소: 버튼, 알약, 배지, 배너, 열 고정 표, 그룹 머리, 확인 창, 빈 상태 | design-guide 5장 |
-| `lib/api.js` | `fetch` 묶음: `/api` 경로, Access 토큰을 메모리에 두고 `Authorization` 헤더에 붙이기, 401이면 `/api/auth/refresh`로 한 번 재발급 후 다시 시도, 오류 응답을 E1~E7로 바꾸기. 별도 HTTP 요청 라이브러리는 쓰지 않습니다 | 6장 |
+| `lib/api.js` | `fetch` 묶음: `NEXT_PUBLIC_API_BASE_URL` + `/api` 경로(8-2), Access 토큰을 메모리에 두고 `Authorization` 헤더에 붙이기, 401이면 `/api/auth/refresh`로 한 번 재발급 후 다시 시도, 오류 응답을 E1~E7로 바꾸기. 별도 HTTP 요청 라이브러리는 쓰지 않습니다 | 6장 |
 | `lib/time.js` | 서버가 준 `serverTime`과 기한 시각으로 남은 시간 카운트다운 | 1-2 |
 | `styles/` | `prototype/styles.css`에서 옮긴 CSS. 변수 이름은 design-guide 10장 그대로 | design-guide |
 
@@ -164,7 +164,7 @@ AssignRequest (데이터 모델)
 | `MyTeamsSummaryService` | `MyTeamsResponse` | 팀별 "응답 필요 N건"과 색(배정 제안이 있으면 빨강), 응답 필요가 있는 팀을 앞에 둠 |
 
 - **권한 플래그 `can*`**: 예: `canEdit`, `canDelete`, `canRequest`, `canCancelRequest`, `canSelfAssign`, `canPropose`, `canRemoveAssignee`, `canReject`.
-  - 화면은 이 값으로 버튼을 보일지 정합니다. 숨길지, 비활성으로 보일지는 기획 미결 질문 Q5에 따릅니다.
+  - 화면은 이 값으로 버튼을 보일지 정합니다. 권한이 없으면 숨기고, 상태 때문에 막혔으면(`blockedReason`) 비활성 + 이유를 보여 줍니다(Q5 AI 판단, 사용자 위임 2026-12-28).
   - 버튼을 누르면 서버가 같은 규칙으로 다시 검사합니다.
 - **확인 창 숫자**(ui-spec 1-3 "영향 미리 보기")
   - 예: 나가면 자동 배정될 업무 N건, 삭제하면 함께 취소될 요청·제안 N건.
@@ -399,24 +399,29 @@ Next.js: C0 배너·배지 갱신. 숫자가 바뀌면 보고 있는 목록도 �
 
 - 의존성은 그 단계에 필요한 것만 추가합니다. 예: DB 연동 전에는 Web·Validation·Lombok·테스트, DB 연동 단계에 Data JPA·MySQL 드라이버, 메일 기능 단계에 Mail.
 
-### 8-2. 연결 방식 (추천: Next.js 프록시)
+### 8-2. 연결 방식 (환경 변수 + CORS, 사용자 결정 2026-12-28)
 
 ```
-브라우저 → http://localhost:3000/api/...  ─(Next.js rewrites)─▶  http://localhost:8080/api/...
+브라우저(http://localhost:3000) → NEXT_PUBLIC_API_BASE_URL(http://127.0.0.1:8080)/api/...
 ```
 
-- `next.config`의 `rewrites`로 `/api/*`를 백엔드에 넘깁니다.
-- 브라우저 입장에서는 화면과 API가 **같은 출처(3000)**입니다. 그래서 CORS 설정이 필요 없고, Refresh 토큰 쿠키(SameSite=Strict)도 그대로 오갑니다.
-- 프론트엔드 코드는 항상 `/api/...` 상대 경로만 씁니다. 백엔드 주소는 `next.config`의 프록시 설정에만 둡니다(환경 변수 `BACKEND_URL`).
+- 화면 코드(`lib/api.js`)가 `NEXT_PUBLIC_API_BASE_URL` 주소로 백엔드를 직접 부릅니다. 이 값은 `next build`·`npm run dev`를 시작할 때 코드에 들어가므로, 바꾸면 다시 시작합니다.
+- 화면(3000)과 API(8080)의 출처가 달라서 백엔드에 CORS를 켭니다(`common/controller/CorsConfig`).
+  - 허용 출처는 `application.yaml`의 `teamplan.cors.allowed-origin` 하나입니다. 지금은 로컬 프론트엔드 주소 `http://localhost:3000`만 허용합니다(사용자 결정 2026-12-28).
+  - 허용 메서드는 `GET`, `POST`, `PATCH`, `DELETE`이고, 허용 헤더는 `Content-Type`입니다(사용자 결정 2026-12-28).
+  - 브라우저는 `localhost`와 `127.0.0.1`을 다른 출처로 봅니다. 화면은 `http://localhost:3000`으로 엽니다. `http://127.0.0.1:3000`으로 열면 API 요청이 CORS로 막히고 화면에 "잠시 후 다시 시도해 주세요."가 나옵니다.
+  - 허용 메서드·헤더는 지금 쓰는 API에 필요한 것만 둡니다(GET·POST, `Content-Type`). 새 API를 붙일 때 함께 늘립니다.
+- 처음 계획은 Next.js 프록시(rewrites, 같은 출처)였습니다. 로그인 단계에서 Refresh 토큰 쿠키(T1의 SameSite=Strict, Path=`/api/auth`)를 출처가 다른 요청에서 주고받으려면 CORS의 credentials 허용과 쿠키 설정을 함께 다시 정해야 합니다. `[확인 필요 T4]`
 
 ### 8-3. 설정 파일
 - 백엔드 `application-local.yml` (DB·메일 항목은 해당 단계에서 추가)
-  - DB 접속 정보, `spring.jpa.hibernate.ddl-auto=update`
+  - DB 접속 정보(`teamplan_dev`), `spring.jpa.hibernate.ddl-auto=validate`, `spring.sql.init.mode=never` (사용자 결정 2026-12-28). 비밀번호는 커밋하지 않는 `application-local.yaml`에 두고 `spring.config.import`로 읽습니다
   - 시간대: JDBC URL에 `connectionTimeZone=Asia/Seoul`, Hibernate `jdbc.time_zone=Asia/Seoul`. JVM은 `-Duser.timezone=Asia/Seoul`로 실행합니다.
   - JWT 서명 키, Access 토큰 유효시간(예: 30분), Refresh 토큰 유효시간(14일)
   - Gmail SMTP: `smtp.gmail.com:587`, 계정, **앱 비밀번호**(Google 계정에 2단계 인증이 켜져 있어야 발급됨)
   - 메일에 넣을 링크 기준 주소 `http://localhost:3000`
-- 프론트엔드 `.env.local`: `BACKEND_URL=http://localhost:8080`
+- 프론트엔드 `.env.local`: `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8080`
+- 백엔드 `application.yaml`: `teamplan.cors.allowed-origin=http://localhost:3000`
 - JWT 서명 키, DB 비밀번호, Gmail 앱 비밀번호 같은 비밀값은 저장소에 올리지 않습니다. 예시 파일(`application-local.example.yml`, `.env.example`)만 올립니다.
 
 ---
@@ -430,11 +435,11 @@ T1~T10은 사용자가 정했습니다(사용자 결정 2026-12-23).
 | T1 | 인증 방식 | **JWT**. Access 토큰은 짧게(예: 30분) 화면 메모리에 두고 `Authorization` 헤더로 보냄. Refresh 토큰은 14일, HttpOnly·Secure·SameSite=Strict 쿠키(Path=`/api/auth`) | "14일 로그인 유지"(F1-2)는 Refresh 토큰으로 지킵니다. 로그아웃하면 Refresh 토큰을 무효로 하고, 화면은 Access 토큰을 버립니다. 처음 추천은 세션이었으나 CSRF 논의 뒤 JWT로 정했습니다 |
 | T2 | 로그인 상태 저장 | 세션 저장소는 없음. **Refresh 토큰 해시를 MySQL `refresh_token`에 저장**하고, 재발급할 때마다 새 토큰으로 교체 | 서버를 다시 시작해도 로그인이 유지되고 새 서버가 필요 없습니다. 비밀번호를 재설정하면 모든 Refresh 토큰을 무효로 합니다 |
 | T3 | CSRF | **사용하지 않음(disable)** | 인증을 헤더로 보내므로 다른 사이트가 요청을 흉내 낼 수 없습니다. 쿠키를 쓰는 refresh는 SameSite=Strict로 보호합니다 |
-| T4 | CORS | 로컬은 **Next.js 프록시**를 쓰므로 설정하지 않음. 배포도 같은 출처(같은 도메인)를 기본으로 함 | 다른 도메인으로 배포하게 되면 그때 허용 출처를 화면 주소 하나로 정합니다(T11) |
+| T4 | CORS | **허용 출처 하나만 켬** (사용자 결정 2026-12-28). 로컬은 `http://localhost:3000`. 화면은 `NEXT_PUBLIC_API_BASE_URL`로 백엔드를 직접 부름 | 처음 결정은 Next.js 프록시(CORS 없음)였습니다. 로그인 단계의 Refresh 토큰 쿠키와 배포 주소(T11)에 맞춰 credentials·쿠키 설정을 다시 정합니다 `[확인 필요 T4]` |
 | T5 | Next.js 렌더링 | **로그인 뒤 화면은 클라이언트 컴포넌트**에서 API 호출 | Access 토큰이 브라우저 메모리에만 있어서 서버 컴포넌트는 토큰을 모릅니다. 검색 노출이 필요 없는 서비스입니다 |
 | T6 | 폴링 주기 | 팀 화면 `summary` **30초**. 브라우저 탭이 보일 때만 부르고, 내 동작 뒤에는 바로 다시 불러옴 | F7-2 "바로 바뀜"과 서버 부담 사이의 기준 |
 | T7 | 메일 발송 | 개발 중에는 **Gmail SMTP**(앱 비밀번호). 운영용 수단은 T11과 함께 다시 정함 | Spring Mail(`JavaMailSender`) 하나로 만들고 설정만 바꿉니다. Gmail은 하루 발송 한도가 있어 운영용으로는 부족할 수 있습니다 |
-| T8 | DB 스키마 관리 | **JPA `ddl-auto=update`만 사용**(Flyway 쓰지 않음) | 생성 열·CHECK는 `columnDefinition`과 `@Check`로 지정합니다(erd.md 0-2). `create`·`create-drop`은 데이터를 지우므로 쓰지 않습니다. 운영 데이터가 생긴 뒤 Entity를 바꿀 때는 백업 후 진행합니다 |
+| T8 | DB 스키마 관리 | **테이블은 `backend/db`의 SQL 파일로 만들고, JPA는 `ddl-auto=validate`로 검사만 함**(Flyway 쓰지 않음) (사용자 결정 2026-12-28. 처음 결정은 `ddl-auto=update`) | 생성 열·CHECK는 SQL에 직접 씁니다(erd.md 0-2). `create`·`create-drop`·`update`는 테이블을 바꾸므로 쓰지 않습니다. 테이블을 바꿀 때는 SQL 파일을 추가하고 백업 후 실행합니다 |
 | T9 | 시간대 | **KST(Asia/Seoul)로 저장**. JVM, JDBC 연결, Hibernate를 모두 Asia/Seoul로 맞춤 | 세 곳 중 하나라도 다르면 9시간 차이가 생깁니다(8-3 설정). 판정은 `KstClock`에서만 합니다 |
 | T10 | 접속한 동안 유지할 화면 상태 | **`sessionStorage`** | 새로 고침해도 남고, 탭을 닫으면 초기화되어 F10과 맞습니다 |
 | T11 | 배포 환경 | `[확인 필요 T11]` 개발 후반에 결정 | T4(같은 도메인 여부), T7(운영 메일), 메일 링크 기준 주소에 영향이 있습니다 |
@@ -443,11 +448,11 @@ T1~T10은 사용자가 정했습니다(사용자 결정 2026-12-23).
 **기획 미결 질문 중 구현에 영향이 있는 것** (ui-spec 9-1)
 - Q2(거절 사유 형식) → `AssignRequest.reject_reason` 열의 형식
 - Q4(배정 제안 여러 명) → 업무 등록 요청 DTO
-- Q5(버튼 숨김·비활성) → `can*` 사용 방식
+- Q5(버튼 숨김·비활성, 결정됨 2026-12-28) → `can*` 사용 방식
 - Q7(거절 뒤 다시 요청) → 중복 요청 검사
 - Q8(지명 응답 기한) → 예약 작업 추가 여부
 - Q9(팀장 공백 중 초대 권한) → `TeamPermission`
-- Q13·Q14(자기 지정의 기록·잠수 판정) → `ActivityLogService`, `AbsenceService`
+- Q13·Q14(자기 지정의 기록·잠수 판정, 결정됨 2026-12-28: 기록 안 함·다시 활동으로 봄) → `ActivityLogService`, `AbsenceService`
 
 ---
 
@@ -460,7 +465,7 @@ v1에 필요하지 않아서 쓰지 않습니다. 새 기술이 꼭 필요해지
 - Service 인터페이스·Impl, 불필요한 추상 클래스·공통 제네릭 클래스, record, Builder, 복잡한 설계 패턴
 - TypeScript, UI 라이브러리, 전역 상태 관리 라이브러리, 별도 HTTP 요청 라이브러리: JavaScript, CSS, React state, `fetch`로 충분합니다.
 - spring-session(서버 세션 저장소): JWT를 쓰므로 필요 없습니다(T1·T2).
-- Flyway 등 마이그레이션 도구: `ddl-auto=update`만 씁니다(T8).
+- Flyway 등 마이그레이션 도구: `backend/db`의 SQL 파일과 `ddl-auto=validate`로 관리합니다(T8).
 - 별도 스케줄러 서버(Quartz 클러스터 등): `@Scheduled`와 DB 기한으로 충분합니다.
 - 외부 로그인(OAuth): 소셜 로그인은 범위 밖입니다(prd 6장).
 - 범위 밖 기능을 위한 저장소·서비스: 파일 저장소(첨부), 푸시 알림 등(prd 3-4, 6장)

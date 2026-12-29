@@ -33,12 +33,12 @@ public class TeamPermission {
      * ④ 팀이 삭제됐거나 지금 ACTIVE 팀원이 아니면 410 NOT_A_MEMBER (사유는 알리지 않음)
      */
     public TeamMember requireActiveMember(Long teamId, Long loginUserId) {
-        User user = userRepository.findById(loginUserId);
+        User user = userRepository.findById(loginUserId).orElse(null);
         if (user == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHENTICATED.name());
         }
 
-        Team team = teamRepository.findById(teamId);
+        Team team = teamRepository.findById(teamId).orElse(null);
         TeamMember member = teamMemberRepository.findByTeamIdAndUserId(teamId, loginUserId);
         if (team == null || member == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND.name());
@@ -55,7 +55,7 @@ public class TeamPermission {
      * 통과한 뒤라 팀이 반드시 있습니다.
      */
     public Team getTeam(Long teamId) {
-        Team team = teamRepository.findById(teamId);
+        Team team = teamRepository.findById(teamId).orElse(null);
         if (team == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND.name());
         }

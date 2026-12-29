@@ -2,6 +2,29 @@ spring:
   application:
     name: teamplan
 
+  # DB 비밀번호는 커밋하지 않는 application-local.yaml에 둡니다(.gitignore). 예시: application-local.example.yaml
+  config:
+    import: optional:classpath:application-local.yaml
+
+  # MySQL 접속 (backend/db의 SQL로 만든 teamplan_dev). 시각은 KST로 주고받습니다(architecture T9).
+  datasource:
+    url: jdbc:mysql://localhost:3306/teamplan_dev?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      # 테이블은 backend/db의 SQL로 만듭니다. JPA는 엔티티와 테이블이 맞는지 검사만 하고 바꾸지 않습니다.
+      ddl-auto: validate
+    properties:
+      # 시각을 KST로 저장하고 읽습니다(architecture T9).
+      hibernate.jdbc.time_zone: Asia/Seoul
+
+  sql:
+    init:
+      # schema.sql·data.sql을 서버 시작 때 실행하지 않습니다.
+      mode: never
+
 # 현재 PC에서만 접속하도록 루프백 주소로 실행합니다.
 server:
   address: 127.0.0.1
@@ -12,3 +35,8 @@ teamplan:
   # 바꾼 뒤 서버를 다시 시작하면 적용됩니다.
   #   1 김민지(팀장)  2 이서준(팀원)  6 한지우(팀 1 탈퇴 → 410)  7 오세린(팀 1 미참여 → 404)
   dev-user-id: 2
+
+  cors:
+    # 업무 API를 부를 수 있는 화면 주소 (architecture 8-2, T4). 브라우저에서 이 주소로 화면을 엽니다.
+    # 브라우저는 localhost와 127.0.0.1을 다른 출처로 보므로 http://127.0.0.1:3000으로 열면 API 요청이 막힙니다.
+    allowed-origin: http://localhost:3000

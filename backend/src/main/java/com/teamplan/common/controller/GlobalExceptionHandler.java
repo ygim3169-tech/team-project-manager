@@ -15,6 +15,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.teamplan.common.dto.ConflictDetails;
+import com.teamplan.common.dto.ConflictErrorResponse;
+import com.teamplan.common.dto.ConflictWithUsersException;
 import com.teamplan.common.dto.ErrorCode;
 import com.teamplan.common.dto.ErrorResponse;
 import com.teamplan.common.dto.FieldErrorDto;
@@ -43,6 +46,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode())
                 .body(errorBody(ex.getReason(), new ArrayList<>()));
+    }
+
+    /** Service가 대상 사람과 함께 던진 409 → details.userIds를 덧붙입니다(api-spec E-6). */
+    @ExceptionHandler(ConflictWithUsersException.class)
+    public ResponseEntity<ConflictErrorResponse> handleConflictWithUsers(ConflictWithUsersException ex) {
+        ErrorResponse base = errorBody(ex.getErrorCode().name(), new ArrayList<>());
+        ConflictErrorResponse body = new ConflictErrorResponse(base.getCode(), base.getMessage(),
+                base.getFieldErrors(), null, new ConflictDetails(ex.getUserIds()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     /** 요청 본문을 읽지 못함(JSON 문법 오류, 날짜가 아닌 마감일 등) → 400 */

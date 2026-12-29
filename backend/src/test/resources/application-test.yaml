@@ -1,0 +1,5 @@
+# 백엔드 테스트용 설정 (@ActiveProfiles("test")). 개발용 teamplan_dev 대신 teamplan_test를 씁니다.
+# 비밀번호는 application.yaml이 읽는 application-local.yaml의 값을 그대로 씁니다.
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/teamplan_test?serverTimezone=Asia/Seoul&characterEncoding=UTF-8

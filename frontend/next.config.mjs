@@ -1,14 +1,5 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  // 화면 코드는 /api/... 상대 경로만 씁니다. 백엔드 주소는 여기에만 둡니다(architecture 8-2).
-  async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${process.env.BACKEND_URL}/api/:path*`,
-      },
-    ];
-  },
-};
+// 백엔드 주소는 .env.local의 NEXT_PUBLIC_API_BASE_URL로 정합니다(architecture 8-2).
+const nextConfig = {};
 
 export default nextConfig;

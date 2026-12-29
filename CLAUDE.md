@@ -11,6 +11,7 @@
 | `docs/prd.md` | v1(MVP) 범위·우선순위·구현 순서. 3-4 "이후에 추가할 기능", 6장 "범위 밖" |
 | `docs/features.md` | 기능 요구사항(F1~F18, 선택 N1·N3) **및 서비스 정책·예외**: 0장 권한표, 시간 기준(KST, 마감 임박 3일 등), 기록 보존 |
 | `docs/policies.md` | 이전 정책 문서. 담당 지정·투표·초대 규칙이 features.md와 달라 **적용하지 않습니다** (사용자 결정 2026-12-22) |
+| `docs/development-plan.md` | 개발 순서(L1~L12, 인증은 맨 뒤), 현재 단계, 단계별 백엔드 작업, 인증 대신 쓰는 임시 데이터, 개발 결정 기록 |
 | `docs/ui-spec.md` | 화면 구성, 화면별 정보·버튼, 사용자 흐름, 예외 화면. 9-1 미결 질문, 9-2 features.md에 반영할 사용자 결정 |
 | `docs/design-guide.md` | 색, 글자, 간격, 모서리, 아이콘, 공통 요소, 화면별 적용, CSS 변수(10장) |
 | `docs/architecture.md` | 시스템 설계: Next.js + Spring Boot · JPA + MySQL, 계층 역할, API, 로컬 연결. 9장 기술 결정(JWT, KST 저장, ddl-auto 등, 남은 것은 T11) |
@@ -58,15 +59,16 @@
 ## 개발 업무
 기능을 구현할 때 적용합니다. 기능·정책은 features.md, API는 api-spec.md, 테이블은 erd.md를 따르고, 이 장은 **어떻게 만드는지**만 정합니다. (사용자 결정 2026-12-24)
 
-### 현재 작업 범위 (사용자 결정 2026-12-24)
-- 단계: `docs/development-plan.md`의 "현재 단계: L1"
-- 구현할 것: 업무 등록(E-1, 배정 제안 제외)과 목록 조회(D-2 홈)
-- 저장: `@Repository` 일반 클래스 + `ArrayList`로 로컬 개발만 합니다. 실제 MySQL·JPA 연결과 인증은 다음 단계에서 합니다.
+### 현재 작업 범위 (사용자 결정 2026-12-24, 2026-12-28 변경)
+- 단계: `docs/development-plan.md`의 "현재 단계". L1(업무 등록 E-1·홈 D-2) 완료, L2~L7 API·화면은 메모리 저장으로 먼저 만들었고, L1.5에서 모두 MySQL·JPA로 바꿨습니다(2026-12-28). 테스트는 `teamplan_test`를 씁니다.
+- 순서: 인증·팀 생성·초대는 L12 뒤로 미루고, 그동안 development-plan.md 2장의 임시 데이터로 대신합니다(사용자 결정 2026-12-28).
+- 저장: L1.5부터 MySQL + Spring Data JPA를 씁니다. 그 뒤 단계는 처음부터 JPA로 만듭니다(사용자 결정 2026-12-28).
 - 지금 사용자: `application.yaml`의 `teamplan.dev-user-id`로 서버에서 고정합니다. 이 값은 Controller에서만 읽고, 로그인 단계에서 없앱니다.
 - 서버 실행 안내: 사용자에게는 `./gradlew bootRun` 대신 IntelliJ에서 `TeamplanApplication` 실행(▶)으로 안내합니다.
 - 작업 분담
   - AI: 프로젝트 구성, DTO, Controller, 데이터 모델, 임시 Repository, 목록 조회 기능, 프론트엔드, 업무 등록 Service의 핵심 메서드(`TaskService.createTask`)
   - 처음에는 `createTask` 본문을 사용자가 쓰기로 했으나, 사용자 요청으로 AI가 작성했습니다(사용자 결정 2026-12-24). 지금 사용자가 직접 구현하기로 지정한 메서드는 없습니다.
+  - `TaskService.createTask`는 사용자 허락 없이 고치지 않습니다. L1.5의 `@Transactional` 추가는 허락됐고, L5 배정 제안 확장은 그 단계에서 허락을 받습니다(사용자 결정 2026-12-28).
 
 ### 기술 스택
 - 백엔드: Java 21, Spring Boot 4.1.x의 안정 버전, Gradle Groovy, Lombok

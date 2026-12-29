@@ -1,5 +1,7 @@
 package com.teamplan.task.service;
 
+import jakarta.transaction.Transactional;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -59,6 +61,7 @@ public class TaskService {
      * @param request     제목·설명·마감일
      * @return 201 응답 본문 { task: TaskRow, offers: [] }
      */
+    @Transactional
     public TaskCreateResponse createTask(Long teamId, Long loginUserId, TaskCreateRequest request) {
         // 1. 팀원 확인 (api-spec 0-3: 401 → 404 → 410). 업무 등록 권한은 팀원 전체입니다.
         teamPermission.requireActiveMember(teamId, loginUserId);
@@ -116,7 +119,7 @@ public class TaskService {
     /** 업무를 목록 한 줄(TaskRow)로 바꿉니다. 지금 담당 중인 사람만 담당한 순서대로 넣습니다. */
     public TaskRow toTaskRow(Task task) {
         List<AssigneeRef> assignees = new ArrayList<>();
-        List<TaskAssignment> assignments = taskAssignmentRepository.findActiveByTaskId(task.getId());
+        List<TaskAssignment> assignments = taskAssignmentRepository.findByTaskIdAndEndedAtIsNullOrderByIdAsc(task.getId());
         for (TaskAssignment assignment : assignments) {
             UserRef user = toUserRef(task.getTeamId(), assignment.getUserId());
             assignees.add(new AssigneeRef(user, assignment.getStatus(), assignment.isAutoAssigned()));
@@ -130,7 +133,7 @@ public class TaskService {
 
     /** 사람 한 명을 UserRef로 바꿉니다. 지금 그 팀의 ACTIVE 팀원이 아니면 left=true입니다. */
     public UserRef toUserRef(Long teamId, Long userId) {
-        User user = userRepository.findById(userId);
+        User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             throw new IllegalStateException("저장소에 없는 회원입니다: " + userId);
         }

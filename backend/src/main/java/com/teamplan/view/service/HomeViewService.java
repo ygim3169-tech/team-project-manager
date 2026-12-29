@@ -1,5 +1,6 @@
 package com.teamplan.view.service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,16 +11,21 @@ import com.teamplan.common.dto.ValidationFailedException;
 import com.teamplan.common.service.KstClock;
 import com.teamplan.common.service.TeamPermission;
 import com.teamplan.task.dto.TaskRow;
+import com.teamplan.task.entity.AssignOffer;
 import com.teamplan.task.entity.Task;
 import com.teamplan.task.entity.TaskAssignment;
 import com.teamplan.task.repository.TaskAssignmentRepository;
 import com.teamplan.task.repository.TaskRepository;
+import com.teamplan.task.service.AssignOfferService;
+import com.teamplan.task.service.AssignRequestService;
 import com.teamplan.task.service.TaskService;
 import com.teamplan.team.entity.Team;
 import com.teamplan.view.dto.HomeResponse;
 import com.teamplan.view.dto.MyTaskCan;
+import com.teamplan.view.dto.MyRequest;
 import com.teamplan.view.dto.MyTaskRow;
 import com.teamplan.view.dto.OfferRow;
+import com.teamplan.view.dto.OfferTask;
 import com.teamplan.view.dto.OthersGroup;
 import com.teamplan.view.dto.UnassignedCan;
 import com.teamplan.view.dto.UnassignedRow;
@@ -38,6 +44,8 @@ public class HomeViewService {
     private final TaskService taskService;
     private final TaskRepository taskRepository;
     private final TaskAssignmentRepository taskAssignmentRepository;
+    private final AssignRequestService assignRequestService;
+    private final AssignOfferService assignOfferService;
 
     /**
      * @param others ④ 다른 사람 업무 필터로 고른 userId 목록. 비어 있으면 전체
@@ -67,15 +75,23 @@ public class HomeViewService {
         boolean filtered = !filterUserIds.isEmpty();
 
         // 3. 삭제되지 않은 업무를 홈 순서로 정렬 (F9)
-        List<Task> tasks = taskRepository.findByTeamIdAndDeletedAtIsNull(teamId);
+        List<Task> tasks = taskRepository.findByTeamIdAndDeletedAtIsNullOrderByIdAsc(teamId);
         tasks.sort(this::compareForHome);
+
+        // ① 받은 배정 제안: 응답 기한이 가까운 순
+        LocalDateTime now = kstClock.now();
+        List<AssignOffer> myOffers = assignOfferService.findPendingOffersFor(teamId, loginUserId, now);
+        List<Long> offeredTaskIds = new ArrayList<>();
+        for (AssignOffer offer : myOffers) {
+            offeredTaskIds.add(offer.getTaskId());
+        }
 
         // 4. 그룹 나누기: 내가 담당 중 → ② / 담당자 없음 → ③ / 나머지 → ④
         List<MyTaskRow> mine = new ArrayList<>();
         List<UnassignedRow> unassigned = new ArrayList<>();
         List<TaskRow> otherItems = new ArrayList<>();
         for (Task task : tasks) {
-            List<TaskAssignment> assignments = taskAssignmentRepository.findActiveByTaskId(task.getId());
+            List<TaskAssignment> assignments = taskAssignmentRepository.findByTaskIdAndEndedAtIsNullOrderByIdAsc(task.getId());
             TaskAssignment myAssignment = findAssignmentOf(assignments, loginUserId);
             TaskRow row = taskService.toTaskRow(task);
 
@@ -83,16 +99,28 @@ public class HomeViewService {
                 boolean auto = myAssignment.isAutoAssigned();
                 mine.add(new MyTaskRow(row, myAssignment.getStatus(), auto, new MyTaskCan(auto)));
             } else if (task.isUnassigned()) {
-                // 담당 요청 기능 전이라 내 요청(myRequest)은 없고, [요청 취소]도 없습니다.
-                UnassignedCan can = new UnassignedCan(!leader, false, leader);
-                unassigned.add(new UnassignedRow(row, null, can));
+                // 내가 배정 제안을 받은 업무는 ① 받은 배정 제안에만 보여 줍니다(프로토타입 C1).
+                if (offeredTaskIds.contains(task.getId())) {
+                    continue;
+                }
+                // 내 담당 요청 상태와 버튼 (api-spec D-2 UnassignedRow)
+                MyRequest myRequest = assignRequestService.findMyRequest(task.getId(), loginUserId);
+                boolean pending = assignRequestService.findPendingRequest(task.getId(), loginUserId, now) != null;
+                UnassignedCan can = new UnassignedCan(!leader && !pending, pending, leader);
+                unassigned.add(new UnassignedRow(row, myRequest, can));
             } else if (!filtered || hasAnyAssignee(assignments, filterUserIds)) {
                 otherItems.add(row);
             }
         }
 
-        // ① 받은 배정 제안은 배정 제안 기능 전이라 빈 목록입니다.
         List<OfferRow> offers = new ArrayList<>();
+        for (AssignOffer offer : myOffers) {
+            Task offeredTask = taskRepository.findById(offer.getTaskId()).orElse(null);
+            OfferTask offerTask = new OfferTask(offeredTask.getId(), offeredTask.getTitle(),
+                    kstClock.toDue(offeredTask.getDueDate(), offeredTask.getStatus()));
+            offers.add(new OfferRow(offer.getId(), offerTask, taskService.toUserRef(teamId, offer.getOfferedBy()),
+                    kstClock.toOffset(offer.getExpiresAt())));
+        }
         OthersGroup othersGroup = new OthersGroup(otherItems.size(), filtered, filterUsers, otherItems);
         return new HomeResponse(tasks.isEmpty(), offers, mine, unassigned, othersGroup, kstClock.nowWithOffset());
     }

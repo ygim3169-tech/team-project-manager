@@ -2,7 +2,7 @@
    팀플랜 v1 화면 스타일 — prototype/styles.css에서 옮김 (docs/design-guide.md 기준)
    - 디자인 변수 이름은 design-guide 10장 그대로입니다. 색·크기는 변수로만 씁니다.
    - 프로토타입 전용 요소(.proto-nav, .screen, .screen-label, .wf-note, .examples)는 옮기지 않았습니다.
-   - .overlay는 프로토타입의 :target 방식이 남아 있습니다. C2·C3를 구현할 때 React 상태로 여닫도록 맞춥니다.
+   - .overlay는 React 상태로 여닫습니다. 열 때 .is-open을 붙입니다(프로토타입은 :target).
    ========================================================= */
 
 /* 글꼴 (2-1): frontend/public/fonts/ 에 PretendardVariable.woff2를 넣으면 적용되고,
@@ -308,7 +308,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-primary)
 
 /* 패널(C2)·모달(C3)·확인 창 (5-9) */
 .overlay { display: none; }
-.overlay:target { display: block; position: fixed; inset: 0; z-index: 90; }
+.overlay.is-open { display: block; position: fixed; inset: 0; z-index: 90; }
 .overlay__dim { position: fixed; inset: 0; background: rgba(27,31,36,.35); }
 .panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w); max-width: 100%; overflow-y: auto; background: var(--color-surface); border-left: 1px solid var(--color-line-strong); display: flex; flex-direction: column; }
 .panel__head { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-line); }
