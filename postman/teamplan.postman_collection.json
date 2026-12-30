@@ -1,0 +1,3555 @@
+{
+  "info": {
+    "name": "팀플랜 (TeamPlan) API",
+    "description": "팀플랜 백엔드 API 테스트 모음 (기준: docs/api-spec.md)\n\n1. 서버: IntelliJ에서 TeamplanApplication 실행(▶). 개발용 DB teamplan_dev를 씁니다.\n2. Collection 변수 `devPassword`에 실습용 비밀번호를 넣습니다(파일에는 적지 않음).\n3. `A. 인증`의 두 로그인 요청을 먼저 보냅니다. 토큰과 사용자 ID가 변수에 저장됩니다.\n4. 각 폴더는 위에서부터 차례대로 보내거나 Collection Runner로 돌립니다. 폴더 하나만 돌릴 때도 로그인은 먼저 해 두세요.\n\n주의: 등록·삭제·승인 요청은 teamplan_dev 데이터에 그대로 남습니다. 업무 삭제는 소프트 삭제이고 되돌리는 API가 없습니다.\n아직 없는 API: A-6~A-9(이메일 인증, 비밀번호 재설정), D-4 칸반, F-8 자동 배정 거부, E-1 offerUserIds, G~ 팀 운영·투표",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "A. 인증",
+      "description": "로그인 두 개를 먼저 보냅니다.",
+      "item": [
+        {
+          "name": "A-2 로그인 (팀장)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 accessToken, accessTokenExpiresAt, me\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"accessToken\"); pm.expect(b).to.have.property(\"accessTokenExpiresAt\"); pm.expect(b).to.have.property(\"me\"); });",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('leaderToken', b.accessToken);",
+                  "pm.collectionVariables.set('leaderUserId', b.me.userId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "팀장 김민지로 로그인합니다. 응답의 accessToken을 `leaderToken`, me.userId를 `leaderUserId`에 저장합니다.\n`devPassword` 변수에 실습용 비밀번호를 먼저 넣으세요(`backend/db/05_set_dev_passwords.sql` 참고).\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{leaderEmail}}\",\n  \"password\": \"{{devPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{leaderEmail}}\",\n  \"password\": \"{{devPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"accessToken\": \"eyJ...\",\n  \"accessTokenExpiresAt\": \"2026-12-30T18:30:00+09:00\",\n  \"me\": {\n    \"userId\": 1,\n    \"email\": \"minji@example.com\",\n    \"displayName\": \"김민지\",\n    \"emailVerified\": true,\n    \"lastTeamId\": 1,\n    \"lastTeamLost\": false,\n    \"pendingInviteTeamName\": null,\n    \"serverTime\": \"2026-12-30T18:00:00+09:00\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "A-2 로그인 (팀원)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 accessToken, me\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"accessToken\"); pm.expect(b).to.have.property(\"me\"); });",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('memberToken', b.accessToken);",
+                  "pm.collectionVariables.set('memberUserId', b.me.userId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "팀원 이서준으로 로그인합니다. 응답의 accessToken을 `memberToken`, me.userId를 `memberUserId`에 저장합니다.\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"password\": \"{{devPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "A-5 내 정보",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 userId, email, displayName, serverTime\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"userId\"); pm.expect(b).to.have.property(\"email\"); pm.expect(b).to.have.property(\"displayName\"); pm.expect(b).to.have.property(\"serverTime\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "로그인한 사람의 정보를 봅니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"userId\": 2,\n  \"email\": \"seojun@example.com\",\n  \"displayName\": \"이서준\",\n  \"emailVerified\": true,\n  \"lastTeamId\": 1,\n  \"lastTeamLost\": false,\n  \"pendingInviteTeamName\": null,\n  \"serverTime\": \"2026-12-30T18:00:00+09:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "A-1 가입",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('signupEmail', 'pm' + Date.now() + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"필수 필드 userId, email, emailVerified\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"userId\"); pm.expect(b).to.have.property(\"email\"); pm.expect(b).to.have.property(\"emailVerified\"); });",
+                  "pm.test(\"emailVerified는 false\", () => pm.expect(pm.response.json().emailVerified).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "새 회원을 만듭니다. 보낼 때마다 `pm{시각}@example.com` 회원이 teamplan_dev에 하나씩 쌓입니다.\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{signupEmail}}\",\n  \"password\": \"{{devPassword}}\",\n  \"displayName\": \"포스트맨\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/signup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "signup"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signupEmail}}\",\n  \"password\": \"{{devPassword}}\",\n  \"displayName\": \"포스트맨\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"userId\": 9,\n  \"email\": \"pm1767085200000@example.com\",\n  \"displayName\": \"포스트맨\",\n  \"emailVerified\": false,\n  \"verificationMailSent\": false,\n  \"pendingInviteSaved\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "A-1 실패: 이미 가입된 이메일 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code EMAIL_TAKEN\", () => pm.expect(pm.response.json().code).to.eql(\"EMAIL_TAKEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "팀장 이메일로 다시 가입 → 409 EMAIL_TAKEN\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{leaderEmail}}\",\n  \"password\": \"{{devPassword}}\",\n  \"displayName\": \"중복가입\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "A-1 실패: 입력 오류 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"오류 code VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "이메일 형식 오류, 짧은 비밀번호, 1자 이름 → 400 VALIDATION_FAILED\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"abc\",\n  \"displayName\": \"가\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/signup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "signup"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"abc\",\n  \"displayName\": \"가\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": \"VALIDATION_FAILED\",\n  \"message\": \"입력값을 확인해 주세요.\",\n  \"fieldErrors\": [\n    {\n      \"field\": \"email\",\n      \"code\": \"INVALID_FORMAT\",\n      \"message\": \"이메일 형식이 아닙니다.\"\n    }\n  ],\n  \"retryAfter\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "A-2 실패: 이메일·비밀번호 틀림 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"오류 code INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().code).to.eql(\"INVALID_CREDENTIALS\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "없는 이메일로 로그인 → 401 INVALID_CREDENTIALS. 실습 계정이 5번 실패로 잠기지 않도록 없는 이메일을 씁니다.\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody@example.com\",\n  \"password\": \"wrongpass1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "A-5 실패: 토큰 없음 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"오류 code UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Authorization 헤더 없이 보내기 → 401 UNAUTHENTICATED\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "A-3 Access 토큰 재발급",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 accessToken, accessTokenExpiresAt\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"accessToken\"); pm.expect(b).to.have.property(\"accessTokenExpiresAt\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "로그인 때 받은 refresh_token 쿠키로 새 Access 토큰을 받습니다. 본문은 없습니다.\n쿠키는 마지막에 로그인한 사람(보통 팀원)의 것입니다. 쿠키에 Secure 표시가 있어서 http://localhost에서 Postman이 쿠키를 보내지 않으면 401 REFRESH_INVALID가 날 수 있습니다.\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "A-4 로그아웃",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "refresh_token 쿠키를 지웁니다. 이미 받은 Access 토큰(leaderToken, memberToken)은 만료 전까지 계속 쓸 수 있습니다.\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. 팀 화면 조회",
+      "description": "조회만 합니다. 데이터를 바꾸지 않습니다.",
+      "item": [
+        {
+          "name": "D-1 배너·배지",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 banners, serverTime\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"banners\"); pm.expect(b).to.have.property(\"serverTime\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "summary"
+              ]
+            },
+            "description": "상단 배너와 탭 배지를 봅니다(화면은 30초마다 부름).\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-2 홈",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 empty, offers, mine, unassigned, others, serverTime\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"empty\"); pm.expect(b).to.have.property(\"offers\"); pm.expect(b).to.have.property(\"mine\"); pm.expect(b).to.have.property(\"unassigned\"); pm.expect(b).to.have.property(\"others\"); pm.expect(b).to.have.property(\"serverTime\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "home"
+              ]
+            },
+            "description": "홈의 네 영역: ① 받은 배정 제안 ② 내 업무 ③ 담당자 없는 업무 ④ 다른 사람 업무\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/home",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "home"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"empty\": false,\n  \"offers\": [],\n  \"mine\": [],\n  \"unassigned\": [],\n  \"others\": {\n    \"totalCount\": 0,\n    \"filtered\": false,\n    \"filterUsers\": [],\n    \"items\": []\n  },\n  \"serverTime\": \"2026-12-30T18:00:00+09:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "D-2 홈 (다른 사람 업무 필터)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"filtered=true\", () => pm.expect(pm.response.json().others.filtered).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/home?others={{leaderUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "home"
+              ],
+              "query": [
+                {
+                  "key": "others",
+                  "value": "{{leaderUserId}}"
+                }
+              ]
+            },
+            "description": "④ 다른 사람 업무를 팀장 김민지가 담당한 업무로 거릅니다. `others=1,5`처럼 여러 명도 됩니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-3 대시보드",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 members, dueSoon, overdue, serverTime\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"members\"); pm.expect(b).to.have.property(\"dueSoon\"); pm.expect(b).to.have.property(\"overdue\"); pm.expect(b).to.have.property(\"serverTime\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "dashboard"
+              ]
+            },
+            "description": "팀 진행률, 팀원별 현황, 마감 임박, 지연\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-3 대시보드 (팀원 한 명)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"filterMember가 있음\", () => pm.expect(pm.response.json().filterMember).to.not.eql(null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/dashboard?member={{memberUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "member",
+                  "value": "{{memberUserId}}"
+                }
+              ]
+            },
+            "description": "이서준이 담당한 업무 기준으로 봅니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-5 활동 기록",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 items, nextCursor, serverTime\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"items\"); pm.expect(b).to.have.property(\"nextCursor\"); pm.expect(b).to.have.property(\"serverTime\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/activity?size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "최신순 10건. 더 보려면 응답의 nextCursor를 `cursor`로 보냅니다. `category=TASK` 또는 `TEAM`으로 거를 수 있습니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-6 팀 화면",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 team, me, members, serverTime\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"team\"); pm.expect(b).to.have.property(\"me\"); pm.expect(b).to.have.property(\"members\"); pm.expect(b).to.have.property(\"serverTime\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}"
+              ]
+            },
+            "description": "팀 정보와 팀원 표\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-2 실패: 필터에 팀원이 아닌 사람 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"오류 code VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));",
+                  "pm.test(\"fieldErrors에 NOT_A_TEAM_MEMBER\", () => {",
+                  "  const codes = pm.response.json().fieldErrors.map(e => e.code);",
+                  "  pm.expect(codes).to.include(\"NOT_A_TEAM_MEMBER\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/home?others=7",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "home"
+              ],
+              "query": [
+                {
+                  "key": "others",
+                  "value": "7"
+                }
+              ]
+            },
+            "description": "회원 7 오세린은 팀 1 팀원이 아닙니다 → 400 NOT_A_TEAM_MEMBER\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-6 실패: 참여한 적 없는 팀 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"오류 code NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "2"
+              ]
+            },
+            "description": "팀 2(오세린만 있는 팀) → 404 NOT_FOUND\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-6 실패: 삭제된 팀 (410)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 410\", () => pm.response.to.have.status(410));",
+                  "pm.test(\"오류 code NOT_A_MEMBER\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_A_MEMBER\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "3"
+              ]
+            },
+            "description": "팀 3(삭제된 팀) → 410 NOT_A_MEMBER\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "D-1 실패: 토큰 없음 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"오류 code UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "summary"
+              ]
+            },
+            "description": "토큰 없이 팀 API 호출 → 401 UNAUTHENTICATED\n\n토큰: 없음(로그인하지 않아도 되는 API).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. 업무",
+      "description": "업무 하나를 만들어 등록 → 상세 → 수정 → 제안 → 수락 → 빼기 → 거절 → 삭제 순서로 확인합니다.",
+      "item": [
+        {
+          "name": "E-1 업무 등록",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 서버는 실제 오늘(KST)로 마감일을 검사합니다. KST 오늘 + 7일",
+                  "const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);",
+                  "kst.setUTCDate(kst.getUTCDate() + 7);",
+                  "pm.collectionVariables.set('dueDate', kst.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"필수 필드 task, offers\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"task\"); pm.expect(b).to.have.property(\"offers\"); });",
+                  "const b = pm.response.json();",
+                  "pm.test(\"새 업무는 TODO, 담당자 없음\", () => { pm.expect(b.task.status).to.eql(\"TODO\"); pm.expect(b.task.unassigned).to.eql(true); });",
+                  "pm.collectionVariables.set('taskId', b.task.taskId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks"
+              ]
+            },
+            "description": "팀원 이서준이 업무를 등록합니다. 응답의 task.taskId를 `taskId`에 저장합니다.\n순서: E-1 → E-2 → E-3 → E-6 → E-7 → E-5 → E-6 → E-8 → E-4\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman 테스트 업무\",\n  \"description\": \"Postman에서 등록한 업무입니다.\",\n  \"dueDate\": \"{{dueDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman 테스트 업무\",\n  \"description\": \"Postman에서 등록한 업무입니다.\",\n  \"dueDate\": \"{{dueDate}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"task\": {\n    \"taskId\": 16,\n    \"title\": \"Postman 테스트 업무\",\n    \"status\": \"TODO\",\n    \"unassigned\": true,\n    \"due\": {\n      \"dueDate\": \"2027-01-06\",\n      \"dueLabel\": \"D-7\",\n      \"dueLevel\": \"NORMAL\"\n    },\n    \"assignees\": [],\n    \"createdBy\": {\n      \"userId\": 2,\n      \"displayName\": \"이서준\",\n      \"left\": false\n    }\n  },\n  \"offers\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "E-1 실패: 제목 누락 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"오류 code VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));",
+                  "pm.test(\"fieldErrors에 REQUIRED\", () => {",
+                  "  const codes = pm.response.json().fieldErrors.map(e => e.code);",
+                  "  pm.expect(codes).to.include(\"REQUIRED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks"
+              ]
+            },
+            "description": "제목이 공백뿐 → 400 REQUIRED\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"   \",\n  \"description\": null,\n  \"dueDate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"   \",\n  \"description\": null,\n  \"dueDate\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"code\": \"VALIDATION_FAILED\",\n  \"message\": \"입력값을 확인해 주세요.\",\n  \"fieldErrors\": [\n    {\n      \"field\": \"title\",\n      \"code\": \"REQUIRED\",\n      \"message\": \"제목을 입력해 주세요.\"\n    }\n  ],\n  \"retryAfter\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "E-1 실패: 지난 마감일 (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// KST 어제 날짜 → 400 PAST_DATE",
+                  "const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);",
+                  "kst.setUTCDate(kst.getUTCDate() - 1);",
+                  "pm.collectionVariables.set('pastDate', kst.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"오류 code VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));",
+                  "pm.test(\"fieldErrors에 PAST_DATE\", () => {",
+                  "  const codes = pm.response.json().fieldErrors.map(e => e.code);",
+                  "  pm.expect(codes).to.include(\"PAST_DATE\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks"
+              ]
+            },
+            "description": "마감일이 KST 어제 → 400 PAST_DATE\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"지난 마감일 업무\",\n  \"dueDate\": \"{{pastDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-2 업무 상세",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 taskId, version, assignees, can\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"taskId\"); pm.expect(b).to.have.property(\"version\"); pm.expect(b).to.have.property(\"assignees\"); pm.expect(b).to.have.property(\"can\"); });",
+                  "pm.collectionVariables.set('taskVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "업무 상세를 봅니다. 응답의 version을 `taskVersion`에 저장합니다(E-3에 씀).\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "E-3 업무 수정",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 서버는 실제 오늘(KST)로 마감일을 검사합니다. KST 오늘 + 7일",
+                  "const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);",
+                  "kst.setUTCDate(kst.getUTCDate() + 7);",
+                  "pm.collectionVariables.set('dueDate', kst.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"version이 올라감\", () => pm.expect(pm.response.json().version).to.be.above(Number(pm.collectionVariables.get('taskVersion'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "등록자 이서준이 제목과 마감일을 고칩니다. 보낸 필드만 바뀝니다. version은 E-2에서 받은 값입니다.\n`taskVersion`은 일부러 갱신하지 않습니다. 다음 요청(옛 version)이 409가 되는지 확인하기 위해서입니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman 테스트 업무 (수정)\",\n  \"dueDate\": \"{{dueDate}}\",\n  \"version\": {{taskVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-3 실패: 옛 version (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code VERSION_CONFLICT\", () => pm.expect(pm.response.json().code).to.eql(\"VERSION_CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "E-3 전에 받은 version으로 다시 수정 → 409 VERSION_CONFLICT\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"늦게 보낸 수정\",\n  \"version\": {{taskVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-6 배정 제안 보내기",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"필수 필드 offers\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"offers\"); });",
+                  "pm.collectionVariables.set('offerId', pm.response.json().offers[0].offerId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "offers"
+              ]
+            },
+            "description": "팀장이 이서준에게 제안합니다. 응답의 offers[0].offerId를 `offerId`에 저장합니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [{{memberUserId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/offers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks",
+                    "{{taskId}}",
+                    "offers"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userIds\": [{{memberUserId}}]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"offers\": [\n    {\n      \"offerId\": 8,\n      \"user\": {\n        \"userId\": 2,\n        \"displayName\": \"이서준\",\n        \"left\": false\n      },\n      \"deadline\": \"2026-12-31T18:00:00+09:00\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "E-6 실패: 팀원이 보냄 (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"오류 code FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "offers"
+              ]
+            },
+            "description": "팀원 토큰으로 제안 → 403 FORBIDDEN\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [{{leaderUserId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-6 실패: 본인에게 제안 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"오류 code VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));",
+                  "pm.test(\"fieldErrors에 NOT_ALLOWED_TARGET\", () => {",
+                  "  const codes = pm.response.json().fieldErrors.map(e => e.code);",
+                  "  pm.expect(codes).to.include(\"NOT_ALLOWED_TARGET\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "offers"
+              ]
+            },
+            "description": "팀장이 자기에게 제안 → 400 NOT_ALLOWED_TARGET\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [{{leaderUserId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-6 실패: 이미 대기 중 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code DUPLICATE_PENDING\", () => pm.expect(pm.response.json().code).to.eql(\"DUPLICATE_PENDING\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "offers"
+              ]
+            },
+            "description": "같은 사람에게 다시 제안 → 409 DUPLICATE_PENDING (details.userIds에 그 사람)\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [{{memberUserId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-7 배정 제안 수락",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 taskId, myStatus\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"taskId\"); pm.expect(b).to.have.property(\"myStatus\"); });",
+                  "pm.test(\"myStatus=TODO\", () => pm.expect(pm.response.json().myStatus).to.eql(\"TODO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/offers/{{offerId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "offers",
+                "{{offerId}}",
+                "accept"
+              ]
+            },
+            "description": "이서준이 제안을 수락해 담당자가 됩니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/offers/{{offerId}}/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "offers",
+                    "{{offerId}}",
+                    "accept"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"taskId\": 16,\n  \"myStatus\": \"TODO\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "E-7 실패: 이미 수락함 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code ALREADY_HANDLED\", () => pm.expect(pm.response.json().code).to.eql(\"ALREADY_HANDLED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/offers/{{offerId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "offers",
+                "{{offerId}}",
+                "accept"
+              ]
+            },
+            "description": "같은 제안을 다시 수락 → 409 ALREADY_HANDLED\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "E-6 실패: 이미 담당자 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code ALREADY_ASSIGNEE\", () => pm.expect(pm.response.json().code).to.eql(\"ALREADY_ASSIGNEE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "offers"
+              ]
+            },
+            "description": "담당자가 된 이서준에게 다시 제안 → 409 ALREADY_ASSIGNEE\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [{{memberUserId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-5 담당자 빼기",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"unassigned=true\", () => pm.expect(pm.response.json().unassigned).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assignees/{{memberUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assignees",
+                "{{memberUserId}}"
+              ]
+            },
+            "description": "팀장이 이서준을 담당자에서 뺍니다. 담당자가 0명이 되어 임시 목록으로 돌아갑니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assignees/{{memberUserId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks",
+                    "{{taskId}}",
+                    "assignees",
+                    "{{memberUserId}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"taskStatus\": \"TODO\",\n  \"unassigned\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "E-6 배정 제안 다시 보내기",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('offerId', pm.response.json().offers[0].offerId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "offers"
+              ]
+            },
+            "description": "E-8 거절을 확인하려고 이서준에게 다시 제안합니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [{{memberUserId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E-8 배정 제안 거절",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/offers/{{offerId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "offers",
+                "{{offerId}}",
+                "reject"
+              ]
+            },
+            "description": "이서준이 제안을 거절합니다. 업무는 그대로입니다. 본문은 없습니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "E-4 업무 삭제",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 cancelledCount\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"cancelledCount\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "팀장이 업무를 삭제합니다(소프트 삭제, 되돌리는 API 없음). 대기 중인 요청·제안을 함께 취소하고 그 수를 돌려줍니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks",
+                    "{{taskId}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"cancelledCount\": 0\n}"
+            }
+          ]
+        },
+        {
+          "name": "E-2 실패: 삭제된 업무 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code TASK_DELETED\", () => pm.expect(pm.response.json().code).to.eql(\"TASK_DELETED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "방금 삭제한 업무 → 409 TASK_DELETED\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. 담당",
+      "description": "업무 하나를 만들어 요청 → 취소 → 거절 → 승인 → 상태 변경 → 자기 지정 → 삭제 순서로 확인합니다.",
+      "item": [
+        {
+          "name": "F 준비: 업무 등록 (E-1)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 서버는 실제 오늘(KST)로 마감일을 검사합니다. KST 오늘 + 7일",
+                  "const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);",
+                  "kst.setUTCDate(kst.getUTCDate() + 7);",
+                  "pm.collectionVariables.set('dueDate', kst.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('taskId', pm.response.json().task.taskId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks"
+              ]
+            },
+            "description": "F 폴더에서 쓸 새 업무를 팀장이 등록합니다. task.taskId를 `taskId`에 저장합니다.\n순서: 준비 → F-1 → F-3 → F-2 → F-1 → F-5 → F-1 → F-4 → F-7 → F-6 → F-7 → 정리\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman 담당 테스트 업무\",\n  \"dueDate\": \"{{dueDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F-1 담당 요청",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"필수 필드 myRequest\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"myRequest\"); });",
+                  "const r = pm.response.json().myRequest;",
+                  "pm.test(\"status=PENDING\", () => pm.expect(r.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set('requestId', r.requestId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assign-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assign-requests"
+              ]
+            },
+            "description": "이서준이 담당을 요청합니다. 본문은 없습니다. 응답의 myRequest.requestId를 `requestId`에 저장합니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "201 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assign-requests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks",
+                    "{{taskId}}",
+                    "assign-requests"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"myRequest\": {\n    \"requestId\": 21,\n    \"status\": \"PENDING\",\n    \"rejectReason\": null,\n    \"deadline\": \"2026-12-31T06:00:00+09:00\",\n    \"voteId\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "F-1 실패: 이미 요청 중 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code DUPLICATE_PENDING\", () => pm.expect(pm.response.json().code).to.eql(\"DUPLICATE_PENDING\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assign-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assign-requests"
+              ]
+            },
+            "description": "같은 업무에 다시 요청 → 409 DUPLICATE_PENDING\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-1 실패: 팀장이 요청 (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"오류 code FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assign-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assign-requests"
+              ]
+            },
+            "description": "팀장은 담당 요청 대신 F-6 [내가 맡기]를 씁니다 → 403 FORBIDDEN\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-3 요청함",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 items, serverTime\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"items\"); pm.expect(b).to.have.property(\"serverTime\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/inbox",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "inbox"
+              ]
+            },
+            "description": "팀장의 요청함. 방금 보낸 요청이 보입니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-3 실패: 팀원이 봄 (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"오류 code FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/inbox",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "inbox"
+              ]
+            },
+            "description": "팀원 토큰으로 요청함 → 403 FORBIDDEN\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-2 담당 요청 취소",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/assign-requests/{{requestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "assign-requests",
+                "{{requestId}}"
+              ]
+            },
+            "description": "이서준이 자기 요청을 취소합니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-1 다시 요청 (거절용)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('requestId', pm.response.json().myRequest.requestId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assign-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assign-requests"
+              ]
+            },
+            "description": "F-5 거절을 확인하려고 다시 요청합니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-5 담당 요청 거절",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/assign-requests/{{requestId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "assign-requests",
+                "{{requestId}}",
+                "reject"
+              ]
+            },
+            "description": "팀장이 사유와 함께 거절합니다. rejectReason은 200자까지이고 비워도 됩니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rejectReason\": \"이번 주는 다른 업무를 먼저 맡아 주세요.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F-1 다시 요청 (승인용)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('requestId', pm.response.json().myRequest.requestId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assign-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assign-requests"
+              ]
+            },
+            "description": "거절된 뒤에도 다시 요청할 수 있습니다(Q7).\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-4 실패: 팀원이 승인 (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"오류 code FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/assign-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "assign-requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "description": "팀원 토큰으로 승인 → 403 FORBIDDEN\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-4 담당 요청 승인",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 taskId, assignee\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"taskId\"); pm.expect(b).to.have.property(\"assignee\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/assign-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "assign-requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "description": "팀장이 승인해 이서준이 담당자가 됩니다. 본문은 없습니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/assign-requests/{{requestId}}/approve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "assign-requests",
+                    "{{requestId}}",
+                    "approve"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"taskId\": 17,\n  \"assignee\": {\n    \"user\": {\n      \"userId\": 2,\n      \"displayName\": \"이서준\",\n      \"left\": false\n    },\n    \"status\": \"TODO\",\n    \"autoAssigned\": false\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "F-4 실패: 이미 승인함 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"오류 code ALREADY_HANDLED\", () => pm.expect(pm.response.json().code).to.eql(\"ALREADY_HANDLED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/assign-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "assign-requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "description": "같은 요청을 다시 승인 → 409 ALREADY_HANDLED\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "F-7 담당자별 상태 변경 (본인)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 assignee, taskStatus\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"assignee\"); pm.expect(b).to.have.property(\"taskStatus\"); });",
+                  "pm.test(\"taskStatus=IN_PROGRESS\", () => pm.expect(pm.response.json().taskStatus).to.eql(\"IN_PROGRESS\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assignees/{{memberUserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assignees",
+                "{{memberUserId}}",
+                "status"
+              ]
+            },
+            "description": "이서준이 자기 상태를 진행 중으로 바꿉니다. 값: TODO / IN_PROGRESS / DONE\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assignees/{{memberUserId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks",
+                    "{{taskId}}",
+                    "assignees",
+                    "{{memberUserId}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"assignee\": {\n    \"user\": {\n      \"userId\": 2,\n      \"displayName\": \"이서준\",\n      \"left\": false\n    },\n    \"status\": \"IN_PROGRESS\",\n    \"autoAssigned\": false\n  },\n  \"taskStatus\": \"IN_PROGRESS\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "F-7 실패: 잘못된 상태 값 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"오류 code VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assignees/{{memberUserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assignees",
+                "{{memberUserId}}",
+                "status"
+              ]
+            },
+            "description": "정해진 값이 아닌 상태 → 400 VALIDATION_FAILED\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"FINISHED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F-6 팀장의 자기 지정",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"필수 필드 taskId, myStatus, unassigned\", () => { const b = pm.response.json(); pm.expect(b).to.have.property(\"taskId\"); pm.expect(b).to.have.property(\"myStatus\"); pm.expect(b).to.have.property(\"unassigned\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/self-assign",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "self-assign"
+              ]
+            },
+            "description": "팀장이 [내가 맡기]로 공동 담당자가 됩니다. 본문은 없습니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 예시",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/self-assign",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "teams",
+                    "{{teamId}}",
+                    "tasks",
+                    "{{taskId}}",
+                    "self-assign"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"taskId\": 17,\n  \"myStatus\": \"TODO\",\n  \"unassigned\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "F-7 실패: 팀원이 남의 상태 변경 (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"오류 code FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assignees/{{leaderUserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assignees",
+                "{{leaderUserId}}",
+                "status"
+              ]
+            },
+            "description": "이서준이 팀장의 담당 상태를 바꿈 → 403 FORBIDDEN\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F-7 담당자별 상태 변경 (팀장이 대신)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}/assignees/{{memberUserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}",
+                "assignees",
+                "{{memberUserId}}",
+                "status"
+              ]
+            },
+            "description": "팀장은 다른 담당자의 상태를 대신 바꿀 수 있습니다.\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F 정리: 업무 삭제 (E-4)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "F 폴더에서 만든 업무를 삭제합니다(소프트 삭제).\n\n토큰: 팀장 김민지(`leaderToken`). 먼저 `A-2 로그인 (팀장)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{leaderToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "서버 주소"
+    },
+    {
+      "key": "leaderEmail",
+      "value": "minji@example.com",
+      "type": "string",
+      "description": "팀장 김민지 (팀 1)"
+    },
+    {
+      "key": "memberEmail",
+      "value": "seojun@example.com",
+      "type": "string",
+      "description": "팀원 이서준 (팀 1)"
+    },
+    {
+      "key": "devPassword",
+      "value": "",
+      "type": "string",
+      "description": "실습용 비밀번호. 직접 넣으세요"
+    },
+    {
+      "key": "leaderToken",
+      "value": "",
+      "type": "string",
+      "description": "A-2 로그인 (팀장)이 채움"
+    },
+    {
+      "key": "memberToken",
+      "value": "",
+      "type": "string",
+      "description": "A-2 로그인 (팀원)이 채움"
+    },
+    {
+      "key": "leaderUserId",
+      "value": "1",
+      "type": "string",
+      "description": "A-2 로그인 (팀장)이 채움"
+    },
+    {
+      "key": "memberUserId",
+      "value": "2",
+      "type": "string",
+      "description": "A-2 로그인 (팀원)이 채움"
+    },
+    {
+      "key": "teamId",
+      "value": "1",
+      "type": "string",
+      "description": "기본 팀. 404는 팀 2, 410은 팀 3"
+    },
+    {
+      "key": "taskId",
+      "value": "1",
+      "type": "string",
+      "description": "기존 업무. E-1이 새 ID로 바꿈"
+    },
+    {
+      "key": "taskVersion",
+      "value": "",
+      "type": "string",
+      "description": "E-2가 채움"
+    },
+    {
+      "key": "offerId",
+      "value": "",
+      "type": "string",
+      "description": "E-6이 채움"
+    },
+    {
+      "key": "requestId",
+      "value": "",
+      "type": "string",
+      "description": "F-1이 채움"
+    },
+    {
+      "key": "dueDate",
+      "value": "",
+      "type": "string",
+      "description": "날짜 스크립트가 채움 (KST 오늘 + 7일)"
+    },
+    {
+      "key": "pastDate",
+      "value": "",
+      "type": "string",
+      "description": "날짜 스크립트가 채움 (KST 어제)"
+    },
+    {
+      "key": "signupEmail",
+      "value": "",
+      "type": "string",
+      "description": "A-1 가입이 채움"
+    }
+  ]
+}
