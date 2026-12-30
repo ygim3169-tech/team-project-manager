@@ -47,7 +47,7 @@ public class AssigneeService {
 
     /** E-5 담당자 빼기 → 200. 팀장만. 0명이 되면 담당자 없는 업무로 돌아갑니다. 활동 기록은 남기지 않습니다 */
     @Transactional
-    public synchronized AssignmentStateResponse removeAssignee(Long teamId, Long taskId, Long targetUserId, Long loginUserId) {
+    public AssignmentStateResponse removeAssignee(Long teamId, Long taskId, Long targetUserId, Long loginUserId) {
         teamPermission.requireActiveMember(teamId, loginUserId);
         Team team = teamPermission.getTeam(teamId);
         Task task = taskLookupService.getTaskInTeam(teamId, taskId);
@@ -68,7 +68,7 @@ public class AssigneeService {
 
     /** F-7 담당자별 상태 변경 → 200. 본인 담당 건, 또는 팀장이 대신 변경 */
     @Transactional
-    public synchronized StatusChangeResponse changeStatus(Long teamId, Long taskId, Long targetUserId,
+    public StatusChangeResponse changeStatus(Long teamId, Long taskId, Long targetUserId,
                                                           Long loginUserId, StatusChangeRequest body) {
         teamPermission.requireActiveMember(teamId, loginUserId);
         Team team = teamPermission.getTeam(teamId);

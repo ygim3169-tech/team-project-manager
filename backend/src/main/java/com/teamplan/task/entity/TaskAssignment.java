@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDateTime;
 
@@ -35,6 +36,10 @@ public class TaskAssignment {
     private LocalDateTime assignedAt;
     private LocalDateTime statusChangedAt;
     private LocalDateTime endedAt;
+
+    /** 낙관적 잠금 번호 (erd 0-2, C2 task_assignment.version). 동시에 바꾸면 늦은 쪽이 409입니다 */
+    @Version
+    private int version;
 
     /** 담당을 맡습니다. 처음 상태는 할 일(TODO)입니다. */
     public TaskAssignment(Long taskId, Long userId, AssignmentSource source, LocalDateTime assignedAt) {

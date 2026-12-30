@@ -402,16 +402,19 @@ Next.js: C0 배너·배지 갱신. 숫자가 바뀌면 보고 있는 목록도 �
 ### 8-2. 연결 방식 (환경 변수 + CORS, 사용자 결정 2026-12-28)
 
 ```
-브라우저(http://localhost:3000) → NEXT_PUBLIC_API_BASE_URL(http://127.0.0.1:8080)/api/...
+브라우저(http://localhost:3000) → NEXT_PUBLIC_API_BASE_URL(http://localhost:8080)/api/...
 ```
 
 - 화면 코드(`lib/api.js`)가 `NEXT_PUBLIC_API_BASE_URL` 주소로 백엔드를 직접 부릅니다. 이 값은 `next build`·`npm run dev`를 시작할 때 코드에 들어가므로, 바꾸면 다시 시작합니다.
 - 화면(3000)과 API(8080)의 출처가 달라서 백엔드에 CORS를 켭니다(`common/controller/CorsConfig`).
   - 허용 출처는 `application.yaml`의 `teamplan.cors.allowed-origin` 하나입니다. 지금은 로컬 프론트엔드 주소 `http://localhost:3000`만 허용합니다(사용자 결정 2026-12-28).
-  - 허용 메서드는 `GET`, `POST`, `PATCH`, `DELETE`이고, 허용 헤더는 `Content-Type`입니다(사용자 결정 2026-12-28).
+  - 허용 메서드는 `GET`, `POST`, `PATCH`, `DELETE`이고(사용자 결정 2026-12-28), 허용 헤더는 `Content-Type`, `Authorization`입니다(2026-12-29).
   - 브라우저는 `localhost`와 `127.0.0.1`을 다른 출처로 봅니다. 화면은 `http://localhost:3000`으로 엽니다. `http://127.0.0.1:3000`으로 열면 API 요청이 CORS로 막히고 화면에 "잠시 후 다시 시도해 주세요."가 나옵니다.
   - 허용 메서드·헤더는 지금 쓰는 API에 필요한 것만 둡니다(GET·POST, `Content-Type`). 새 API를 붙일 때 함께 늘립니다.
-- 처음 계획은 Next.js 프록시(rewrites, 같은 출처)였습니다. 로그인 단계에서 Refresh 토큰 쿠키(T1의 SameSite=Strict, Path=`/api/auth`)를 출처가 다른 요청에서 주고받으려면 CORS의 credentials 허용과 쿠키 설정을 함께 다시 정해야 합니다. `[확인 필요 T4]`
+- Refresh 토큰 쿠키 (T1, T4 결정 사용자 결정 2026-12-29)
+  - CORS credentials를 허용하고, 화면은 로그인·재발급·로그아웃 요청에만 `credentials: "include"`를 붙입니다. 다른 API는 Bearer 헤더로만 인증합니다.
+  - API 주소는 `http://localhost:8080`으로 씁니다. 화면(`localhost:3000`)과 사이트 이름이 같아야 SameSite=Strict 쿠키가 전송됩니다. `127.0.0.1`로 적으면 다른 사이트가 되어 로그인이 유지되지 않습니다.
+  - Secure 쿠키는 Chrome이 `http://localhost`에서도 받습니다. 배포 주소(T11)는 HTTPS와 같은 사이트 구성을 전제로 합니다.
 
 ### 8-3. 설정 파일
 - 백엔드 `application-local.yml` (DB·메일 항목은 해당 단계에서 추가)
@@ -435,7 +438,7 @@ T1~T10은 사용자가 정했습니다(사용자 결정 2026-12-23).
 | T1 | 인증 방식 | **JWT**. Access 토큰은 짧게(예: 30분) 화면 메모리에 두고 `Authorization` 헤더로 보냄. Refresh 토큰은 14일, HttpOnly·Secure·SameSite=Strict 쿠키(Path=`/api/auth`) | "14일 로그인 유지"(F1-2)는 Refresh 토큰으로 지킵니다. 로그아웃하면 Refresh 토큰을 무효로 하고, 화면은 Access 토큰을 버립니다. 처음 추천은 세션이었으나 CSRF 논의 뒤 JWT로 정했습니다 |
 | T2 | 로그인 상태 저장 | 세션 저장소는 없음. **Refresh 토큰 해시를 MySQL `refresh_token`에 저장**하고, 재발급할 때마다 새 토큰으로 교체 | 서버를 다시 시작해도 로그인이 유지되고 새 서버가 필요 없습니다. 비밀번호를 재설정하면 모든 Refresh 토큰을 무효로 합니다 |
 | T3 | CSRF | **사용하지 않음(disable)** | 인증을 헤더로 보내므로 다른 사이트가 요청을 흉내 낼 수 없습니다. 쿠키를 쓰는 refresh는 SameSite=Strict로 보호합니다 |
-| T4 | CORS | **허용 출처 하나만 켬** (사용자 결정 2026-12-28). 로컬은 `http://localhost:3000`. 화면은 `NEXT_PUBLIC_API_BASE_URL`로 백엔드를 직접 부름 | 처음 결정은 Next.js 프록시(CORS 없음)였습니다. 로그인 단계의 Refresh 토큰 쿠키와 배포 주소(T11)에 맞춰 credentials·쿠키 설정을 다시 정합니다 `[확인 필요 T4]` |
+| T4 | CORS | **허용 출처 하나만 켬** (사용자 결정 2026-12-28). 로컬은 `http://localhost:3000`. 화면은 `NEXT_PUBLIC_API_BASE_URL`로 백엔드를 직접 부름 | 처음 결정은 Next.js 프록시(CORS 없음)였습니다. Refresh 토큰 쿠키를 위해 credentials 허용, API 주소는 화면과 같은 사이트(`localhost`) (사용자 결정 2026-12-29, 8-2). 배포 주소는 T11에서 정합니다 |
 | T5 | Next.js 렌더링 | **로그인 뒤 화면은 클라이언트 컴포넌트**에서 API 호출 | Access 토큰이 브라우저 메모리에만 있어서 서버 컴포넌트는 토큰을 모릅니다. 검색 노출이 필요 없는 서비스입니다 |
 | T6 | 폴링 주기 | 팀 화면 `summary` **30초**. 브라우저 탭이 보일 때만 부르고, 내 동작 뒤에는 바로 다시 불러옴 | F7-2 "바로 바뀜"과 서버 부담 사이의 기준 |
 | T7 | 메일 발송 | 개발 중에는 **Gmail SMTP**(앱 비밀번호). 운영용 수단은 T11과 함께 다시 정함 | Spring Mail(`JavaMailSender`) 하나로 만들고 설정만 바꿉니다. Gmail은 하루 발송 한도가 있어 운영용으로는 부족할 수 있습니다 |

@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,6 +15,7 @@ import com.teamplan.common.dto.ConflictWithUsersException;
 import com.teamplan.common.dto.ErrorCode;
 import com.teamplan.common.dto.FieldErrorDto;
 import com.teamplan.common.dto.ValidationFailedException;
+import com.teamplan.common.service.DuplicateKey;
 import com.teamplan.common.service.KstClock;
 import com.teamplan.common.service.TeamPermission;
 import com.teamplan.task.dto.OfferAcceptResponse;
@@ -41,6 +43,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AssignOfferService {
 
+    /** 대기 중인 제안은 업무·받는 사람마다 1개 (02_create_tables.sql) */
+    private static final String UK_OFFER_PENDING = "uk_assign_offer_pending";
+
     private final TeamPermission teamPermission;
     private final KstClock kstClock;
     private final TaskService taskService;
@@ -52,7 +57,7 @@ public class AssignOfferService {
 
     /** E-6 배정 제안 보내기 → 201. 팀장만. 전부 성공하거나 전부 실패합니다 */
     @Transactional
-    public synchronized OfferCreateResponse sendOffers(Long teamId, Long taskId, Long loginUserId, OfferCreateRequest body) {
+    public OfferCreateResponse sendOffers(Long teamId, Long taskId, Long loginUserId, OfferCreateRequest body) {
         teamPermission.requireActiveMember(teamId, loginUserId);
         Team team = teamPermission.getTeam(teamId);
         Task task = taskLookupService.getTaskInTeam(teamId, taskId);
@@ -94,7 +99,7 @@ public class AssignOfferService {
         for (Long userId : userIds) {
             if (taskLookupService.findActiveAssignment(taskId, userId) != null) {
                 alreadyAssignees.add(userId);
-            } else if (findPendingOfferOfTask(taskId, userId, now) != null) {
+            } else if (findPendingOfferOfTask(taskId, userId) != null) {
                 alreadyOffered.add(userId);
             }
         }
@@ -107,7 +112,18 @@ public class AssignOfferService {
 
         List<SentOfferRow> sent = new ArrayList<>();
         for (Long userId : userIds) {
-            AssignOffer offer = assignOfferRepository.save(new AssignOffer(taskId, userId, loginUserId, now));
+            AssignOffer offer;
+            try {
+                offer = assignOfferRepository.save(new AssignOffer(taskId, userId, loginUserId, now));
+            } catch (DataIntegrityViolationException ex) {
+                // 같은 제안이 거의 동시에 두 번 들어와 위 검사를 둘 다 통과한 경우. 전체를 취소합니다
+                if (DuplicateKey.isViolated(ex, UK_OFFER_PENDING)) {
+                    List<Long> duplicated = new ArrayList<>();
+                    duplicated.add(userId);
+                    throw new ConflictWithUsersException(ErrorCode.DUPLICATE_PENDING, duplicated);
+                }
+                throw ex;
+            }
             sent.add(toSentOfferRow(teamId, offer));
         }
         return new OfferCreateResponse(sent);
@@ -115,7 +131,7 @@ public class AssignOfferService {
 
     /** E-7 배정 제안 수락 → 200. 받은 본인만 */
     @Transactional
-    public synchronized OfferAcceptResponse accept(Long teamId, Long offerId, Long loginUserId) {
+    public OfferAcceptResponse accept(Long teamId, Long offerId, Long loginUserId) {
         teamPermission.requireActiveMember(teamId, loginUserId);
         AssignOffer offer = getOfferInTeam(teamId, offerId);
         Task task = taskRepository.findById(offer.getTaskId()).orElse(null);
@@ -126,15 +142,24 @@ public class AssignOfferService {
         }
 
         offer.accept(now);
-        TaskAssignment assignment = taskAssignmentRepository.save(
-                new TaskAssignment(task.getId(), loginUserId, AssignmentSource.OFFER, now));
+        TaskAssignment assignment;
+        try {
+            assignment = taskAssignmentRepository.save(
+                    new TaskAssignment(task.getId(), loginUserId, AssignmentSource.OFFER, now));
+        } catch (DataIntegrityViolationException ex) {
+            // [수락]이 거의 동시에 두 번 들어오면 늦은 쪽은 409 ALREADY_HANDLED (api-spec 0-10)
+            if (DuplicateKey.isViolated(ex, TaskLookupService.UK_ASSIGNMENT_ACTIVE)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorCode.ALREADY_HANDLED.name());
+            }
+            throw ex;
+        }
         taskStatusCalculator.recalculate(task, now);
         return new OfferAcceptResponse(task.getId(), assignment.getStatus());
     }
 
     /** E-8 배정 제안 거절 → 204. 받은 본인만. 업무는 그대로입니다 */
     @Transactional
-    public synchronized void reject(Long teamId, Long offerId, Long loginUserId) {
+    public void reject(Long teamId, Long offerId, Long loginUserId) {
         teamPermission.requireActiveMember(teamId, loginUserId);
         AssignOffer offer = getOfferInTeam(teamId, offerId);
         Task task = taskRepository.findById(offer.getTaskId()).orElse(null);
@@ -158,20 +183,24 @@ public class AssignOfferService {
         return result;
     }
 
-    /** 그 업무의 대기 중인 제안 전체 */
-    public List<AssignOffer> findPendingOffersOfTask(Long taskId, LocalDateTime now) {
+    /**
+     * 그 업무의 대기 중(PENDING)인 제안 전체.
+     * 24시간이 지나도 퇴출 예약 작업(L9) 전까지는 PENDING으로 남으므로 기한은 보지 않습니다(사용자 결정 2026-12-29).
+     * 받은 사람이 응답할 수 있는지는 isPendingAt으로 따로 봅니다.
+     */
+    public List<AssignOffer> findPendingOffersOfTask(Long taskId) {
         List<AssignOffer> result = new ArrayList<>();
         for (AssignOffer offer : assignOfferRepository.findByTaskIdOrderByIdAsc(taskId)) {
-            if (offer.isPendingAt(now)) {
+            if (offer.isPending()) {
                 result.add(offer);
             }
         }
         return result;
     }
 
-    /** 그 업무에서 그 사람에게 간 대기 중인 제안. 없으면 null */
-    public AssignOffer findPendingOfferOfTask(Long taskId, Long userId, LocalDateTime now) {
-        for (AssignOffer offer : findPendingOffersOfTask(taskId, now)) {
+    /** 그 업무에서 그 사람에게 간 대기 중(PENDING)인 제안. 없으면 null */
+    public AssignOffer findPendingOfferOfTask(Long taskId, Long userId) {
+        for (AssignOffer offer : findPendingOffersOfTask(taskId)) {
             if (offer.getUserId().equals(userId)) {
                 return offer;
             }
@@ -179,10 +208,10 @@ public class AssignOfferService {
         return null;
     }
 
-    /** 업무를 삭제할 때 대기 중인 제안을 모두 취소하고 그 수를 돌려줍니다(E-4) */
-    public int cancelPendingOffersOfTask(Long taskId, LocalDateTime now) {
+    /** 업무를 삭제할 때 대기 중(PENDING)인 제안을 모두 취소하고 그 수를 돌려줍니다(E-4). 24시간이 지난 제안도 취소합니다 */
+    public int cancelPendingOffersOfTask(Long taskId) {
         int count = 0;
-        for (AssignOffer offer : findPendingOffersOfTask(taskId, now)) {
+        for (AssignOffer offer : findPendingOffersOfTask(taskId)) {
             offer.cancel();
             count++;
         }

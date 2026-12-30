@@ -8,11 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.teamplan.support.LoggedInMockMvc;
 
 /**
  * CORS 설정 확인 (architecture 8-2, T4).
@@ -20,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(LoggedInMockMvc.class)
 @ActiveProfiles("test")
 @Sql(scripts = "/db/reset-test-data.sql", config = @SqlConfig(encoding = "UTF-8"))
 class CorsConfigTest {
@@ -81,6 +85,26 @@ class CorsConfigTest {
         mockMvc.perform(options("/api/teams/1/tasks")
                         .header("Origin", ALLOWED_ORIGIN)
                         .header("Access-Control-Request-Method", "PUT"))
+                .andExpect(status().isForbidden());
+    }
+    @Test
+    void Authorization_헤더를_담은_사전_요청을_허용하고_Refresh_쿠키를_위해_credentials를_허용한다() throws Exception {
+        mockMvc.perform(options("/api/auth/me")
+                        .header("Origin", ALLOWED_ORIGIN)
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", ALLOWED_ORIGIN))
+                .andExpect(header().string("Access-Control-Allow-Headers", "authorization, content-type"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @Test
+    void 허용하지_않은_헤더의_사전_요청을_거부한다() throws Exception {
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", ALLOWED_ORIGIN)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "x-custom-header"))
                 .andExpect(status().isForbidden());
     }
 }

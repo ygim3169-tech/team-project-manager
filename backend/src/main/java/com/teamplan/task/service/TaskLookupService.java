@@ -21,6 +21,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TaskLookupService {
 
+    /** 진행 중인 담당 배정은 업무·사람마다 1개 (02_create_tables.sql). 배정을 저장하는 Service가 409 변환에 씁니다 */
+    public static final String UK_ASSIGNMENT_ACTIVE = "uk_task_assignment_active";
+
     private final TaskRepository taskRepository;
     private final TaskAssignmentRepository taskAssignmentRepository;
 

@@ -63,12 +63,12 @@
 - 단계: `docs/development-plan.md`의 "현재 단계". L1(업무 등록 E-1·홈 D-2) 완료, L2~L7 API·화면은 메모리 저장으로 먼저 만들었고, L1.5에서 모두 MySQL·JPA로 바꿨습니다(2026-12-28). 테스트는 `teamplan_test`를 씁니다.
 - 순서: 인증·팀 생성·초대는 L12 뒤로 미루고, 그동안 development-plan.md 2장의 임시 데이터로 대신합니다(사용자 결정 2026-12-28).
 - 저장: L1.5부터 MySQL + Spring Data JPA를 씁니다. 그 뒤 단계는 처음부터 JPA로 만듭니다(사용자 결정 2026-12-28).
-- 지금 사용자: `application.yaml`의 `teamplan.dev-user-id`로 서버에서 고정합니다. 이 값은 Controller에서만 읽고, 로그인 단계에서 없앱니다.
+- 지금 사용자: Controller가 검증된 JWT의 sub를 `@AuthenticationPrincipal Jwt`로 읽어 Service에 넘깁니다. 요청 본문·주소의 사용자 ID로 "지금 사용자"를 정하지 않습니다. `teamplan.dev-user-id`는 없앴습니다(사용자 결정 2026-12-29).
 - 서버 실행 안내: 사용자에게는 `./gradlew bootRun` 대신 IntelliJ에서 `TeamplanApplication` 실행(▶)으로 안내합니다.
 - 작업 분담
   - AI: 프로젝트 구성, DTO, Controller, 데이터 모델, 임시 Repository, 목록 조회 기능, 프론트엔드, 업무 등록 Service의 핵심 메서드(`TaskService.createTask`)
   - 처음에는 `createTask` 본문을 사용자가 쓰기로 했으나, 사용자 요청으로 AI가 작성했습니다(사용자 결정 2026-12-24). 지금 사용자가 직접 구현하기로 지정한 메서드는 없습니다.
-  - `TaskService.createTask`는 사용자 허락 없이 고치지 않습니다. L1.5의 `@Transactional` 추가는 허락됐고, L5 배정 제안 확장은 그 단계에서 허락을 받습니다(사용자 결정 2026-12-28).
+  - `TaskService.createTask`는 사용자 허락 없이 고치지 않습니다. L1.5의 `@Transactional` 추가는 허락됐고, L5 배정 제안 확장은 그 단계에서 허락을 받습니다(사용자 결정 2026-12-28). 코드 리뷰 R6(입력 검증을 `TaskService` 공통 메서드로 분리)·R10(주석)은 허락됐습니다(사용자 결정 2026-12-29).
 
 ### 기술 스택
 - 백엔드: Java 21, Spring Boot 4.1.x의 안정 버전, Gradle Groovy, Lombok

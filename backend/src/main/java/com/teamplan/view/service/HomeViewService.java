@@ -105,7 +105,8 @@ public class HomeViewService {
                 }
                 // 내 담당 요청 상태와 버튼 (api-spec D-2 UnassignedRow)
                 MyRequest myRequest = assignRequestService.findMyRequest(task.getId(), loginUserId);
-                boolean pending = assignRequestService.findPendingRequest(task.getId(), loginUserId, now) != null;
+                // 12시간이 지났어도 PENDING이면 대기 중입니다: [담당 요청] 대신 [요청 취소] (사용자 결정 2026-12-29)
+                boolean pending = assignRequestService.findPendingRequest(task.getId(), loginUserId) != null;
                 UnassignedCan can = new UnassignedCan(!leader && !pending, pending, leader);
                 unassigned.add(new UnassignedRow(row, myRequest, can));
             } else if (!filtered || hasAnyAssignee(assignments, filterUserIds)) {

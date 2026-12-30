@@ -37,12 +37,17 @@ export default function TaskDetailPanel({ taskId, onClose, onChanged }) {
   const myUserId = summary ? summary.me.userId : null;
   const today = summary ? summary.serverTime.slice(0, 10) : "";
 
-  async function loadDetail() {
+  // keepOnFail: 동작 뒤에 다시 부를 때 true. 실패해도 지금 보이는 상세를 그대로 두고 문구만 보여 줍니다.
+  async function loadDetail(keepOnFail) {
     try {
       const data = await getTask(teamId, taskId);
       setDetail(data);
       setLoadError(null);
     } catch (error) {
+      if (keepOnFail) {
+        setMessage((current) => current || (error instanceof ApiError ? error.message : RETRY_MESSAGE));
+        return;
+      }
       setDetail(null);
       setLoadError(error);
     }
@@ -93,13 +98,13 @@ export default function TaskDetailPanel({ taskId, onClose, onChanged }) {
       onClose();
       return;
     }
-    loadDetail();
+    loadDetail(true);
   }
 
   function handleSaved() {
     setEditing(false);
     setMessage("");
-    loadDetail();
+    loadDetail(true);
     onChanged();
   }
 
@@ -107,7 +112,7 @@ export default function TaskDetailPanel({ taskId, onClose, onChanged }) {
   function handleConflict(error) {
     setEditing(false);
     setMessage(error.message);
-    loadDetail();
+    loadDetail(true);
     onChanged();
   }
 
@@ -138,7 +143,7 @@ export default function TaskDetailPanel({ taskId, onClose, onChanged }) {
           {loadError && (
             <div className="stack">
               <p className="alert alert--danger" role="alert">{loadError.message}</p>
-              {loadError.status === 0 && <button className="btn" type="button" onClick={loadDetail}>다시 시도</button>}
+              {loadError.status === 0 && <button className="btn" type="button" onClick={() => loadDetail(false)}>다시 시도</button>}
             </div>
           )}
           {message && <p className="alert alert--danger field" role="alert">{message}</p>}

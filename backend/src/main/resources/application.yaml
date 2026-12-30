@@ -31,12 +31,22 @@ server:
   port: 8080
 
 teamplan:
-  # 로그인 단계 전까지 쓰는 "지금 사용자" ID (D6). 로그인 단계에서 이 설정을 없앱니다.
-  # 바꾼 뒤 서버를 다시 시작하면 적용됩니다.
-  #   1 김민지(팀장)  2 이서준(팀원)  6 한지우(팀 1 탈퇴 → 410)  7 오세린(팀 1 미참여 → 404)
-  dev-user-id: 2
+  # 로그인 Access 토큰 (JWT, HS256). api-spec 0-2, architecture T1.
+  jwt:
+    # 토큰 발급자(iss). 발급할 때 넣고, 검증할 때 이 값과 같은지 확인합니다.
+    issuer: teamplan-api
+    # 서명 키: Base64로 적은 32바이트 이상의 임의 값. 실습용으로 만든 값입니다.
+    # 운영·공유 저장소에서는 이 값을 쓰지 말고 application-local.yaml이나 환경 변수 TEAMPLAN_JWT_SECRET으로 덮어씁니다.
+    secret: EDCmuBif3c/MamSdxnnSvHRYLc/6eisg2RcxKjZsdeZV1UyL+9BsHm+3/BlQR8kP
+    # Access 토큰 유효시간(분). api-spec 0-2 "30분(설정값)"
+    access-token-minutes: 30
+    # Refresh 토큰 유효기간(일). api-spec 0-2 "14일" (로그인 유지, F1-2)
+    refresh-token-days: 14
+    # Refresh 쿠키의 Secure 속성. 명세대로 true. Chrome은 http://localhost에서도 Secure 쿠키를 받습니다.
+    refresh-cookie-secure: true
 
   cors:
-    # 업무 API를 부를 수 있는 화면 주소 (architecture 8-2, T4). 브라우저에서 이 주소로 화면을 엽니다.
+    # API를 부를 수 있는 화면 주소 (architecture 8-2, T4). 브라우저에서 이 주소로 화면을 엽니다.
+    # 허용 헤더는 Content-Type, Authorization뿐입니다. 쿠키(credentials)는 Refresh 토큰 쿠키 때문에 허용합니다.
     # 브라우저는 localhost와 127.0.0.1을 다른 출처로 보므로 http://127.0.0.1:3000으로 열면 API 요청이 막힙니다.
     allowed-origin: http://localhost:3000

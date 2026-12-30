@@ -47,9 +47,18 @@ public class AssignOffer {
         this.expiresAt = createdAt.plusHours(EXPIRE_HOURS);
     }
 
-    /** 대기 중이고 24시간 기한 안인지 */
+    /** 대기 중이고 24시간 기한 안인지. 받은 사람이 수락·거절할 수 있는지에 쓰입니다. */
     public boolean isPendingAt(LocalDateTime now) {
         return status == AssignOfferStatus.PENDING && now.isBefore(expiresAt);
+    }
+
+    /**
+     * 상태가 PENDING인지 (기한과 관계없이).
+     * 24시간이 지나도 퇴출 예약 작업(L9) 전까지는 PENDING으로 남고, DB의 "대기 중 1개" 제약도 상태로만 셉니다.
+     * 그래서 중복 제안 검사와 업무 삭제 시 취소는 이 값으로 판단합니다(사용자 결정 2026-12-29).
+     */
+    public boolean isPending() {
+        return status == AssignOfferStatus.PENDING;
     }
 
     public void accept(LocalDateTime respondedAt) {

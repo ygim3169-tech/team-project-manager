@@ -14,6 +14,7 @@ TRUNCATE TABLE task_assignment;
 TRUNCATE TABLE task;
 TRUNCATE TABLE team_member;
 TRUNCATE TABLE team;
+TRUNCATE TABLE refresh_token;
 TRUNCATE TABLE users;
 SET FOREIGN_KEY_CHECKS = 1;
 

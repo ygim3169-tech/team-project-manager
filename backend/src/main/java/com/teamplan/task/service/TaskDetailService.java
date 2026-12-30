@@ -31,6 +31,7 @@ import com.teamplan.task.entity.AssignRequest;
 import com.teamplan.task.entity.Task;
 import com.teamplan.task.entity.TaskAssignment;
 import com.teamplan.task.repository.TaskAssignmentRepository;
+import com.teamplan.task.repository.TaskRepository;
 import com.teamplan.team.entity.Team;
 import com.teamplan.team.entity.TeamMember;
 import com.teamplan.team.repository.TeamMemberRepository;
@@ -46,9 +47,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TaskDetailService {
 
-    private static final int TITLE_MAX = 100;
-    private static final int DESCRIPTION_MAX = 2000;
-
     private final TeamPermission teamPermission;
     private final KstClock kstClock;
     private final TaskService taskService;
@@ -56,6 +54,7 @@ public class TaskDetailService {
     private final AssignRequestService assignRequestService;
     private final AssignOfferService assignOfferService;
     private final TaskAssignmentRepository taskAssignmentRepository;
+    private final TaskRepository taskRepository;
     private final TeamMemberRepository teamMemberRepository;
 
     /** E-2 업무 상세 → 200 */
@@ -68,7 +67,7 @@ public class TaskDetailService {
 
     /** E-3 업무 수정 → 200. 팀장, 등록자, 지금 담당자. 보낸 필드만 바꿉니다 */
     @Transactional
-    public synchronized TaskDetailResponse update(Long teamId, Long taskId, Long loginUserId, TaskUpdateRequest body) {
+    public TaskDetailResponse update(Long teamId, Long taskId, Long loginUserId, TaskUpdateRequest body) {
         teamPermission.requireActiveMember(teamId, loginUserId);
         Task task = taskLookupService.getTaskInTeam(teamId, taskId);
         Team team = teamPermission.getTeam(teamId);
@@ -85,26 +84,18 @@ public class TaskDetailService {
         String description = task.getDescription();
         LocalDate dueDate = task.getDueDate();
         List<FieldErrorDto> errors = new ArrayList<>();
+        // 등록(E-1)과 같은 규칙을 TaskService에서 가져다 씁니다.
         if (body.isTitleSent()) {
-            title = trimToNull(body.getTitle());
-            if (title == null) {
-                errors.add(new FieldErrorDto("title", "REQUIRED", "제목을 입력해 주세요."));
-            } else if (countChars(title) > TITLE_MAX) {
-                errors.add(new FieldErrorDto("title", "TOO_LONG", "제목은 100자까지 입력할 수 있습니다."));
-            }
+            title = taskService.checkTitle(body.getTitle(), errors);
         }
         if (body.isDescriptionSent()) {
-            description = trimToNull(body.getDescription());
-            if (description != null && countChars(description) > DESCRIPTION_MAX) {
-                errors.add(new FieldErrorDto("description", "TOO_LONG", "설명은 2,000자까지 입력할 수 있습니다."));
-            }
+            description = taskService.checkDescription(body.getDescription(), errors);
         }
         if (body.isDueDateSent()) {
             dueDate = body.getDueDate();
             // 값을 바꿀 때만 오늘 이후인지 봅니다. 이미 지난 마감일을 그대로 두는 것은 됩니다.
-            boolean changed = dueDate != null && !dueDate.equals(task.getDueDate());
-            if (changed && dueDate.isBefore(kstClock.today())) {
-                errors.add(new FieldErrorDto("dueDate", "PAST_DATE", "오늘 이후 날짜를 골라 주세요."));
+            if (dueDate != null && !dueDate.equals(task.getDueDate())) {
+                taskService.checkDueDate(dueDate, errors);
             }
         }
         if (body.getVersion() == null) {
@@ -121,12 +112,15 @@ public class TaskDetailService {
         }
 
         task.updateContent(title, description, dueDate, kstClock.now());
+        // 지금 DB에 반영해서 @Version을 확인하고 새 version을 응답에 넣습니다.
+        // 위 비교 뒤에 다른 요청이 먼저 고쳤으면 여기서 막힙니다 → 409 VERSION_CONFLICT (GlobalExceptionHandler)
+        taskRepository.flush();
         return buildDetail(teamId, task, loginUserId);
     }
 
     /** E-4 업무 삭제 → 200. 팀장, 등록자. 대기 중인 담당 요청과 배정 제안을 함께 취소합니다 */
     @Transactional
-    public synchronized TaskDeleteResponse delete(Long teamId, Long taskId, Long loginUserId) {
+    public TaskDeleteResponse delete(Long teamId, Long taskId, Long loginUserId) {
         teamPermission.requireActiveMember(teamId, loginUserId);
         Task task = taskLookupService.getTaskInTeam(teamId, taskId);
         Team team = teamPermission.getTeam(teamId);
@@ -136,8 +130,8 @@ public class TaskDetailService {
         taskLookupService.requireNotDeleted(task);
 
         LocalDateTime now = kstClock.now();
-        int cancelled = assignRequestService.cancelPendingRequestsOfTask(taskId, now);
-        cancelled = cancelled + assignOfferService.cancelPendingOffersOfTask(taskId, now);
+        int cancelled = assignRequestService.cancelPendingRequestsOfTask(taskId);
+        cancelled = cancelled + assignOfferService.cancelPendingOffersOfTask(taskId);
         // 이 업무의 요청으로 생긴 투표를 닫는 처리는 투표 단계(L8)에서 붙입니다.
         task.markDeleted(now);
         return new TaskDeleteResponse(cancelled);
@@ -167,7 +161,8 @@ public class TaskDetailService {
         boolean assignee = myAssignment != null;
 
         // 배정 제안: 대기 중인 제안 목록과 제안할 수 있는 팀원은 팀장에게만 줍니다.
-        List<AssignOffer> pendingOffers = assignOfferService.findPendingOffersOfTask(task.getId(), now);
+        // 24시간이 지났어도 PENDING인 제안은 대기 중으로 보여 주고, 그 사람은 제안 대상에서 뺍니다(다시 보내면 409).
+        List<AssignOffer> pendingOffers = assignOfferService.findPendingOffersOfTask(task.getId());
         List<SentOfferRow> pendingOfferRows = null;
         List<UserRef> offerableUsers = null;
         if (leader) {
@@ -186,9 +181,10 @@ public class TaskDetailService {
                 }
             }
         }
+        // 받은 사람의 [수락][거절]은 기한 안일 때만 보여 줍니다(기한이 지나면 수락·거절은 409 EXPIRED).
         MyOfferRef myOffer = null;
         for (AssignOffer offer : pendingOffers) {
-            if (offer.getUserId().equals(loginUserId)) {
+            if (offer.getUserId().equals(loginUserId) && offer.isPendingAt(now)) {
                 myOffer = new MyOfferRef(offer.getId(), kstClock.toOffset(offer.getExpiresAt()));
             }
         }
@@ -198,8 +194,8 @@ public class TaskDetailService {
         if (!assignee) {
             myRequest = assignRequestService.findMyRequest(task.getId(), loginUserId);
         }
-        AssignRequest pendingRequest = assignRequestService.findPendingRequest(task.getId(), loginUserId, now);
-        int linkedPendingCount = assignRequestService.countPendingRequestsOfTask(task.getId(), now) + pendingOffers.size();
+        AssignRequest pendingRequest = assignRequestService.findPendingRequest(task.getId(), loginUserId);
+        int linkedPendingCount = assignRequestService.countPendingRequestsOfTask(task.getId()) + pendingOffers.size();
 
         boolean creator = task.getCreatedBy().equals(loginUserId);
         TaskDetailCan can = new TaskDetailCan(
@@ -215,20 +211,5 @@ public class TaskDetailService {
                 row.getDue(), row.getCreatedBy(), task.getDescription(), kstClock.toOffset(task.getCreatedAt()),
                 task.getVersion(), assignees, pendingOfferRows, myOffer, myRequest, linkedPendingCount,
                 offerableUsers, can, kstClock.nowWithOffset());
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        if (trimmed.isEmpty()) {
-            return null;
-        }
-        return trimmed;
-    }
-
-    private int countChars(String value) {
-        return value.codePointCount(0, value.length());
     }
 }

@@ -10,6 +10,18 @@
   - 화면: C0 공통 틀(상단바·탭·배지·배너), C1 행 버튼·필터, C2 상세 패널, C3 수정, C4 요청함, C5 대시보드, C7 활동 기록, C8 팀원 표
   - 아직 없는 것: E-1 배정 제안(`createTask` 수정 허락 필요), 기한 처리 예약 작업(L8 이후), 투표·팀 운영 화면(L8~L10)
 - L1.5 MySQL·JPA 연동 완료 (2026-12-28): L1~L7 저장소가 모두 JPA이고, 화면은 `teamplan_dev` 데이터를 씁니다.
+- 인증 1차 (2026-12-29, 사용자 요청으로 앞당김): A-1 가입, A-2 로그인(Access 토큰만), A-5 내 정보
+  - Spring Security JWT Resource Server(HS256), BCrypt, Bearer 헤더만, Stateless, CSRF 끔(T3), CORS 허용 헤더 `Content-Type`·`Authorization`
+  - 공개 API는 가입·로그인뿐이고, 업무·화면 API도 Access 토큰이 있어야 호출됩니다.
+  - 지금 사용자 = 검증된 토큰의 sub (2026-12-29). Controller 11개가 `@AuthenticationPrincipal Jwt`로 읽고, 팀 소속·역할 검사는 기존 `TeamPermission`·Service가 그대로 합니다. `teamplan.dev-user-id`는 없앴습니다.
+  - 아직 없는 것: Refresh 토큰 쿠키(A-3·A-4), 이메일 인증(A-6·A-7), 비밀번호 재설정(A-8·A-9), `EMAIL_NOT_VERIFIED` 검사, 프론트엔드 A1·A2 화면과 `lib/api.js`의 토큰 헤더
+- 프론트 인증 연결 (2026-12-29, 백엔드 코드 변경 없음)
+  - 화면 A1 로그인(`/login`), A2 회원가입(`/signup`), A3 대기 안내(`/verify-email`), 상단바 [로그아웃]
+  - Access 토큰은 `lib/api.js` 메모리에만 두고 모든 요청에 `Authorization: Bearer`를 붙입니다. 토큰이 없거나 401이면 A1로 가고, 로그인 뒤 원래 주소로 돌아옵니다.
+  - 상태 변경 등 동작 뒤 재조회가 실패하면 기존 목록·상세를 유지하고 문구만 표시합니다.
+  - 확인용 계정: `backend/db/05_set_dev_passwords.sql`(회원 1~7, 비밀번호 `teamplan2026`, 개발 DB에 직접 실행)
+  - 로그인 유지 (2026-12-29): A-3 재발급·A-4 로그아웃을 명세대로 Refresh 토큰 HttpOnly 쿠키(14일, 교체 방식, 재사용 시 전체 무효)로 구현. `refresh_token` 테이블은 `backend/db/06_create_refresh_token.sql`
+  - 남은 것: A-6·A-7 이메일 인증, A-8·A-9 비밀번호 재설정, B-1 팀 목록(B2), 403 `EMAIL_NOT_VERIFIED`, 만료 토큰 정리 예약 작업(L8 이후)
 - 다음: 남은 E-1 배정 제안과 L8 이후 단계 중 사용자가 고릅니다.
 
 ## 1. 순서를 정한 기준
@@ -23,7 +35,7 @@
 
 | 설계 기능 | API | 임시로 대신하는 방법 |
 |---|---|---|
-| 가입·로그인·로그아웃·토큰·이메일 인증·비밀번호 재설정 (F1) | A-1~A-9 | `application.yaml`의 `teamplan.dev-user-id`. 1 김민지(팀장)·2 이서준(팀원)으로 바꿔 역할 확인. Controller에서만 읽음 |
+| 가입·로그인·로그아웃·토큰·이메일 인증·비밀번호 재설정 (F1) | A-1~A-9 | A-1·A-2·A-5는 구현됨(2026-12-29). 지금 사용자는 토큰의 sub. 나머지(A-3·A-4·A-6~A-9)는 아직 없음. 테스트는 같은 서명 키로 만든 토큰이나 `test.login-user-id`(LoggedInMockMvc)로 사용자를 정함 |
 | 내 정보 (상단바 이름·역할) | A-5 | L6의 D-6 팀 화면 응답으로 표시 |
 | 내 팀 목록·팀 만들기·마지막 팀 (F2, F3) | B-1~B-3 | 가상 데이터의 팀 1~3. 화면 첫 주소는 팀 1 |
 | 초대 링크·코드 참여 (F4) | C-1~C-6 | 가상 데이터에 팀원을 미리 등록 |
@@ -66,14 +78,18 @@ api-spec 1장의 API 56개가 모두 위 표의 한 단계에 들어 있습니�
 - Entity 8개(`users`, `team`, `team_member`, `task`, `task_assignment`, `assign_offer`, `assign_request`, `activity_log`)
   - `@Entity`, `@Table`, `@Id` + `IDENTITY`, 상태 값 `@Enumerated(EnumType.STRING)`. 열 이름은 Spring 기본 규칙(camelCase → snake_case)으로 맞춥니다.
   - 다른 테이블을 가리키는 값은 `Long` ID 그대로 두고 `@ManyToOne`은 쓰지 않습니다.
-  - `Task.version`은 `@Version` 대신 수정 메서드가 1씩 올리고, Service가 비교해 409 `VERSION_CONFLICT`를 돌려줍니다(기존 동작 유지).
+  - ~~`Task.version`은 `@Version` 대신 수정 메서드가 1씩 올림~~ → erd 0-2대로 `task`·`task_assignment`·`assign_request`에 `@Version`을 붙였습니다 (사용자 결정 2026-12-29, 코드 리뷰 R2). 업무 행이 바뀔 때마다(내용 수정, 상태 재계산, 삭제) version이 올라갑니다. E-3은 받은 version을 비교하고, 동시에 바뀌면 409입니다.
   - `team.capacity`는 `@JdbcTypeCode(SqlTypes.TINYINT)`, `activity_log.detail`은 `@JdbcTypeCode(SqlTypes.JSON)`.
   - 생성 열 `active_flag`와 CHECK는 SQL에만 있고 엔티티에는 매핑하지 않습니다.
 - Repository 8개: `JpaRepository<Entity, Long>` 인터페이스. 목록 메서드는 `...OrderByIdAsc`로 등록 순을 지킵니다. Service는 `findById(id).orElse(null)`로 기존 null → 404·410 검사를 그대로 씁니다.
 - `@Transactional`(jakarta): 데이터를 바꾸는 Service 메서드 13개. `TaskService.createTask`는 `@Transactional`만 붙였고 본문은 그대로입니다 (사용자 결정 2026-12-28).
 - 메모리 가상 데이터(`DevDataInitializer`)는 지웠습니다. 실제 DB 데이터를 씁니다.
 - 테스트: `teamplan_test`(사용자 결정 2026-12-28). `application-test.yaml` + `@ActiveProfiles("test")`, 테스트마다 `@Sql`로 `src/test/resources/db/reset-test-data.sql`을 실행합니다. 이 파일은 DB 이름이 `teamplan_test`가 아니면 멈춥니다.
-- 남은 일: 동시에 같은 요청이 들어와 DB UNIQUE 제약에 걸리면 지금은 500입니다. 409로 바꾸는 처리는 정하지 않았습니다.
+- ~~남은 일: 동시에 같은 요청이 들어와 DB UNIQUE 제약에 걸리면 500~~ → 해결 (사용자 결정 2026-12-29, 코드 리뷰 R2)
+  - UNIQUE 위반은 저장하는 곳에서 키 이름(`DuplicateKey`)을 확인해 409(`DUPLICATE_PENDING`·`ALREADY_HANDLED`·`ALREADY_ASSIGNEE`)로 바꿉니다. 다른 DB 오류는 500 그대로입니다.
+  - `@Version` 충돌은 `GlobalExceptionHandler`가 409(업무면 `VERSION_CONFLICT`, 그 밖은 `ALREADY_HANDLED`)로 바꿉니다.
+  - 같은 업무에 담당 배정을 넣는 요청이 동시에 오면 MySQL 교착 상태(외래 키 검사 잠금 + 업무 상태 갱신)가 날 수 있어, 잠금 충돌도 409 `VERSION_CONFLICT`로 바꿉니다. 취소된 쪽은 저장된 것이 없습니다.
+  - Service의 `synchronized`는 지웠습니다(커밋 전에 풀려 효과가 없었음). 확인: `ConcurrentTaskApiTest`
 
 ### L2 업무 상세·수정·삭제
 - `TaskController`: GET·PATCH·DELETE `/api/teams/{teamId}/tasks/{taskId}`
@@ -103,7 +119,8 @@ api-spec 1장의 API 56개가 모두 위 표의 한 단계에 들어 있습니�
 
 ### L8 투표 엔진 + 예약 작업
 - `vote` 패키지(`Vote`, `VoteVoter`, `Ballot`, `VoteEngine`), `@EnableScheduling`, 투표 마감 스케줄러, 담당 요청 12시간 → 투표 전환
-- 스케줄러는 기한이 지난 대상을 찾아 Service만 부릅니다(architecture 3-5). 처리할 때 상태를 다시 확인하고 `@Version`으로 두 번 처리를 막습니다.
+- 스케줄러는 기한이 지난 대상을 찾아 Service만 부릅니다(architecture 3-5).
+- 12시간이 지난 PENDING 요청을 ESCALATED로 바꾸면, 지금 '대기 중'으로 보는 기한 지난 요청(2026-12-29 결정)이 자연스럽게 투표로 넘어갑니다. 그때 `AssignRequest.isPending()`을 쓰는 곳(다시 요청, 취소)이 명세 F-2 "투표로 넘어감 → 409"와 맞는지 다시 확인합니다. 처리할 때 상태를 다시 확인하고 `@Version`으로 두 번 처리를 막습니다.
 
 ### L9 팀 운영·자동 배정
 - `teamrequest` 패키지, `MemberExitService`, 자동 배정 Service, 배정 제안 만료 스케줄러, 운영 요청 12시간 자동 접수
@@ -118,7 +135,7 @@ api-spec 1장의 API 56개가 모두 위 표의 한 단계에 들어 있습니�
 - 규칙: 12시간 미처리 잠수 기록, 최근 14일 2회면 팀장 교체 시작. 팀장의 자기 지정은 '다시 활동'으로 봅니다(Q14).
 
 ### 이후: 인증·팀 생성·초대
-- `auth`(JWT, 토큰 테이블), 팀 생성·초대·참여. `teamplan.dev-user-id`를 없애고 401·403 `EMAIL_NOT_VERIFIED` 검사를 추가합니다.
+- `auth`(JWT, 토큰 테이블), 팀 생성·초대·참여. `teamplan.dev-user-id`를 없애고 401 검사를 붙이는 것은 끝났고(2026-12-29), 403 `EMAIL_NOT_VERIFIED` 검사가 남았습니다.
 - JWT 라이브러리 등 새 의존성은 그때 승인을 받습니다. 쿠키와 CORS credentials는 architecture `[확인 필요 T4]`와 함께 정합니다.
 
 ## 5. 결정 기록
@@ -133,4 +150,12 @@ api-spec 1장의 API 56개가 모두 위 표의 한 단계에 들어 있습니�
 | 2026-12-28 | 미결 질문 Q5·Q6·Q12·Q13·Q14 (AI 판단, 사용자 위임) | ui-spec 9-1에 반영 |
 | 2026-12-28 | L2~L7 백엔드 (사용자 결정) | 기존 코드는 추가만 허용(삭제·변경 금지). 그래서 DB 연동 전에 메모리 저장으로 만듦 |
 | 2026-12-28 | CORS 메서드 (사용자 결정) | `GET`, `POST`에 `PATCH`, `DELETE` 추가 (architecture 8-2) |
+| 2026-12-29 | 인증 1차 (사용자 결정) | 가입·로그인을 먼저 구현. Spring Security Resource Server + `JwtEncoder`·`JwtDecoder`(HS256), BCrypt, Bearer 헤더 기반 Stateless, 쿠키 인증 없음, 공개 API만 허용. 서명 키는 실습용으로 `application.yaml`에 둠 |
+| 2026-12-29 | 지금 사용자 교체 (사용자 결정) | Controller 11개의 `devUserId`를 JWT sub로 교체, `teamplan.dev-user-id` 삭제. Service 로직은 그대로 |
+| 2026-12-29 | 프론트 인증 연결 (사용자 결정) | 백엔드 작업 없이 A1·A2·A3 화면과 메모리 토큰·Bearer 헤더 연결. 확인용으로 가상 회원 1~7에 실습용 비밀번호 SQL 추가 |
+| 2026-12-29 | 로그인 유지 방식 (사용자 결정) | 명세대로 Refresh 토큰 HttpOnly 쿠키. 쿠키는 `/api/auth` 재발급·로그아웃에만 쓰고 API 인증은 Bearer. CORS credentials 허용, API 주소 `localhost:8080` (architecture T4) |
+| 2026-12-29 | 기한 지난 요청·제안 (사용자 결정, 코드 리뷰 R1 A안) | 12시간(요청)·24시간(제안)이 지났지만 예약 작업(L8·L9) 전이라 PENDING으로 남은 건은 '대기 중'으로 봄. 다시 요청·제안은 409 `DUPLICATE_PENDING`, 요청자는 취소 후 다시 요청, 업무 삭제 때 함께 취소. 팀장의 승인·거절과 받은 사람의 수락·거절은 기한 안일 때만. 전에는 DB 제약에 걸려 500이었음 |
+| 2026-12-29 | 동시 요청 보호 (사용자 결정, 코드 리뷰 R2 1A·2A) | erd 0-2대로 `@Version`(task, task_assignment, assign_request). UNIQUE 위반은 저장하는 곳에서 알맞은 409로, 잠금 충돌은 409 `VERSION_CONFLICT`. `synchronized` 제거 |
+| 2026-12-29 | 입력 검증 정리 (사용자 결정, 코드 리뷰 R6 3A) | `createTask` 수정 허락. 공백 제거·글자 수는 `common/service/TextInput`, 업무 제목·설명·마감일 검증은 `TaskService.checkTitle`·`checkDescription`·`checkDueDate`로 모아 등록·수정이 함께 씀 |
+| 2026-12-29 | 의존성 정리 (사용자 결정, 코드 리뷰 R9 4A) | 쓰지 않는 `spring-boot-starter-validation`, `-validation-test` 제거. 입력 검증은 Service에서 함 |
 | 2026-12-28 | L2~L7 프론트엔드 (사용자 결정) | 기존 프론트 파일 수정 허용. 디자인(CSS 클래스·구조)은 유지. 공통 틀은 `app/teams/[teamId]/layout.js`, 투표·칸반 탭은 해당 단계까지 숨김 |

@@ -1,5 +1,6 @@
 package com.teamplan.task.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,13 +12,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.teamplan.support.LoggedInMockMvc;
 import com.teamplan.task.service.AssignRequestService;
 import com.teamplan.view.dto.MyRequest;
 
@@ -26,8 +30,9 @@ import com.teamplan.view.dto.MyRequest;
  * 팀원의 담당 요청은 서비스로 직접 만듭니다(지금 사용자가 서버 설정 하나로 고정되기 때문).
  * 테스트마다 가상 데이터를 처음 상태로 되돌립니다.
  */
-@SpringBootTest(properties = "teamplan.dev-user-id=1")
+@SpringBootTest(properties = "test.login-user-id=1")
 @AutoConfigureMockMvc
+@Import(LoggedInMockMvc.class)
 @ActiveProfiles("test")
 @Sql(scripts = "/db/reset-test-data.sql", config = @SqlConfig(encoding = "UTF-8"))
 class LeaderTaskApiTest {
@@ -37,6 +42,9 @@ class LeaderTaskApiTest {
 
     @Autowired
     private AssignRequestService assignRequestService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     // ----- F-3 요청함, F-4 승인, D-1 배지 -----
 
@@ -180,6 +188,44 @@ class LeaderTaskApiTest {
                 .andExpect(status().isConflict());
         mockMvc.perform(get("/api/teams/1/inbox"))
                 .andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    /**
+     * 기한이 지났지만 예약 작업(L8·L9) 전이라 PENDING으로 남은 요청·제안 (사용자 결정 2026-12-29, 코드 리뷰 R1).
+     * 전에는 같은 사람에게 다시 제안하면 DB 제약에 걸려 500이었고, 업무를 지워도 PENDING으로 남았습니다.
+     */
+    @Test
+    void 기한이_지난_요청과_제안도_대기_중으로_보고_삭제하면_함께_취소한다() throws Exception {
+        assignRequestService.requestAssign(1L, 6L, 3L);
+        mockMvc.perform(post("/api/teams/1/tasks/6/offers").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userIds\":[2]}"))
+                .andExpect(status().isCreated());
+        jdbcTemplate.update("UPDATE assign_request SET expires_at = expires_at - INTERVAL 13 HOUR");
+        jdbcTemplate.update("UPDATE assign_offer SET expires_at = expires_at - INTERVAL 25 HOUR");
+
+        // 12시간이 지난 요청은 팀장이 처리할 수 없어 요청함에서 빠집니다(F17-1).
+        mockMvc.perform(get("/api/teams/1/inbox"))
+                .andExpect(jsonPath("$.items", hasSize(0)));
+
+        mockMvc.perform(post("/api/teams/1/tasks/6/offers").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userIds\":[2]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_PENDING"))
+                .andExpect(jsonPath("$.details.userIds[0]").value(2));
+
+        // 팀 1의 ACTIVE 팀원 1~5 중 나(1)와 제안 대기 중(2)을 뺀 3명
+        mockMvc.perform(get("/api/teams/1/tasks/6"))
+                .andExpect(jsonPath("$.pendingOffers", hasSize(1)))
+                .andExpect(jsonPath("$.offerableUsers", hasSize(3)))
+                .andExpect(jsonPath("$.linkedPendingCount").value(2));
+
+        mockMvc.perform(delete("/api/teams/1/tasks/6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledCount").value(2));
+        Integer stillPending = jdbcTemplate.queryForObject(
+                "SELECT (SELECT COUNT(*) FROM assign_request WHERE status = 'PENDING')"
+                        + " + (SELECT COUNT(*) FROM assign_offer WHERE status = 'PENDING')", Integer.class);
+        assertThat(stillPending).isZero();
     }
 
     // ----- E-5 담당자 빼기 -----

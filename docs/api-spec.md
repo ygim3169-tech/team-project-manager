@@ -210,6 +210,10 @@
 - 같은 요청이 두 번 처리되지 않게 서버가 막습니다(erd 0-2). 막을 일의 예: 이중 승인, 이중 투표, 예약 작업과 사용자 동작의 겹침
 - 늦게 도착한 쪽은 409 `ALREADY_HANDLED` 등을 받습니다.
 - 업무 수정만 `version`을 주고받습니다(C-3). 다른 동작은 서버가 상태로 판단합니다.
+- 서버 처리 (사용자 결정 2026-12-29)
+  - `task`, `task_assignment`, `assign_request`는 JPA `@Version`(erd 0-2)을 씁니다. 업무의 `version`은 내용 수정뿐 아니라 담당자별 상태 변경·담당 변경·삭제로도 올라갑니다. 그래서 수정 화면을 연 사이에 상태만 바뀌어도 E-3은 409 `VERSION_CONFLICT`가 되고, 화면은 최신 내용을 다시 불러옵니다.
+  - 같은 업무를 동시에 바꾸다 DB 잠금 충돌(교착 상태 등)이 나면 늦은 쪽은 409 `VERSION_CONFLICT`를 받습니다. 그 요청은 저장되지 않았습니다.
+  - 같은 요청이 동시에 두 번 저장되려 하면(DB UNIQUE) 늦은 쪽은 그 API의 409(`DUPLICATE_PENDING`, `ALREADY_HANDLED`, `ALREADY_ASSIGNEE`)를 받습니다.
 
 ---
 
@@ -1137,11 +1141,12 @@
 | 400 | `VALIDATION_FAILED` | 빈 목록, 팀원이 아님, 본인 |
 | 403 | `FORBIDDEN` | 팀장이 아님 |
 | 409 | `ALREADY_ASSIGNEE` | 그중 누가 이미 담당자. 해당 ID는 본문 `details.userIds`에 |
-| 409 | `DUPLICATE_PENDING` | 그중 누구에게 같은 업무의 제안이 대기 중 |
+| 409 | `DUPLICATE_PENDING` | 그중 누구에게 같은 업무의 제안이 대기 중(`status=PENDING`. 24시간이 지났어도 아직 처리되지 않았으면 포함) |
 | 409 | `TASK_DELETED` | |
 
 - **처리**
   - 전부 성공하거나 전부 실패합니다.
+  - **대기 중의 기준** (사용자 결정 2026-12-29): 중복 검사, E-2의 `pendingOffers`·`offerableUsers`·`linkedPendingCount`, E-4의 함께 취소는 기한과 관계없이 `status=PENDING`으로 판단합니다(DB의 "대기 중 1개" 제약과 같은 기준). 받은 사람의 수락·거절(E-7·E-8)과 `myOffer`·홈 ①은 24시간 안일 때만입니다.
   - 제안마다 기한은 24시간입니다. 지나면 받은 사람이 퇴출됩니다(F6-5, 예약 작업).
 
 #### E-7. 배정 제안 수락 `POST /api/teams/{teamId}/offers/{offerId}/accept`
@@ -1192,10 +1197,11 @@
 |---|---|---|
 | 403 | `FORBIDDEN` | 팀장이 요청함(팀장은 F-6 [내가 맡기]) |
 | 409 | `ALREADY_ASSIGNEE` | 이미 담당자 |
-| 409 | `DUPLICATE_PENDING` | 같은 업무에 이미 요청 중 |
+| 409 | `DUPLICATE_PENDING` | 같은 업무에 이미 요청 중(`status=PENDING`. 12시간이 지났어도 아직 투표로 넘어가지 않았으면 포함) |
 | 409 | `TASK_DELETED` | |
 
 - **처리**: 활동 기록을 남기지 않습니다(F7-3).
+- **대기 중의 기준** (사용자 결정 2026-12-29): 다시 요청(이 API), 요청 취소(F-2), D-2·E-2의 `can.request`·`can.cancelRequest`, E-2 `linkedPendingCount`, E-4의 함께 취소는 기한과 관계없이 `status=PENDING`으로 판단합니다. 팀장의 승인·거절(F-4·F-5)과 요청함(F-3)은 12시간 안일 때만입니다(F17-1).
 
 #### F-2. 담당 요청 취소 `DELETE /api/teams/{teamId}/assign-requests/{requestId}`
 - **화면**: C1 ③ [요청 취소], C2 (사용자 결정 2026-12-22)
@@ -1203,7 +1209,8 @@
 - **Response 204**
 - **실패**
   - 403 `FORBIDDEN`
-  - 409 `ALREADY_HANDLED`: 이미 승인·거절됨, 또는 12시간이 지나 투표로 넘어감
+  - 409 `ALREADY_HANDLED`: 이미 승인·거절됨, 또는 12시간이 지나 투표로 넘어감(`ESCALATED`)
+  - 투표 단계(L8) 전에는 12시간이 지나도 `PENDING`으로 남으므로 취소할 수 있습니다 (사용자 결정 2026-12-29)
 - **처리**: `status='CANCELLED'`로 바꿉니다. 팀장 요청함 배지에서도 빠집니다.
 
 #### F-3. 요청함 `GET /api/teams/{teamId}/inbox`

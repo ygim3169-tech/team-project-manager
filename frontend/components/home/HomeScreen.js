@@ -50,11 +50,14 @@ export default function HomeScreen() {
   // 동작(상태 변경 등)이 끝난 뒤 다시 불러올 때도 그 사이에 바꾼 최신 필터를 쓰도록 ref에 둡니다.
   const othersRef = useRef(DEFAULT_VIEW.others);
 
-  async function loadHome() {
+  // keepOnFail: 동작(상태 변경 등) 뒤에 다시 부를 때 true. 실패해도 지금 보이는 목록을 그대로 두고 문구만 보여 줍니다.
+  async function loadHome(keepOnFail) {
     loadSeqRef.current = loadSeqRef.current + 1;
     const seq = loadSeqRef.current;
     setLoading(true);
-    setLoadError(null);
+    if (!keepOnFail) {
+      setLoadError(null);
+    }
     let data = null;
     let failure = null;
     try {
@@ -65,11 +68,14 @@ export default function HomeScreen() {
     if (seq !== loadSeqRef.current) {
       return;
     }
-    if (failure) {
+    if (failure && keepOnFail) {
+      setActionMessage((current) => current || failure.message);
+    } else if (failure) {
       setHome(null);
       setLoadError(failure);
     } else {
       setHome(data);
+      setLoadError(null);
     }
     setLoading(false);
   }
@@ -126,6 +132,7 @@ export default function HomeScreen() {
   }
 
   // 행 버튼 하나를 실행합니다. 실패하면 표 위에 문구를 보여 주고, 성공·실패 모두 최신 목록을 다시 받습니다(E6).
+  // 다시 받기도 실패하면(서버 중단 등) 지금 목록과 선택 상자 값을 그대로 둡니다.
   async function runAction(action) {
     if (busyRef.current) {
       return;
@@ -140,18 +147,18 @@ export default function HomeScreen() {
     }
     busyRef.current = false;
     setBusy(false);
-    loadHome();
+    loadHome(true);
     refreshSummary();
   }
 
   // 등록 성공(201) → 모달을 닫고 목록을 서버에서 다시 받습니다.
   function handleCreated() {
     setFormOpen(false);
-    loadHome();
+    loadHome(true);
   }
 
   function handleDetailChanged() {
-    loadHome();
+    loadHome(true);
   }
 
   // 마감일 선택기의 최소값: 서버 시각(KST, "+09:00")의 날짜 부분
@@ -212,7 +219,7 @@ export default function HomeScreen() {
           <div className="empty" role="alert">
             {loadError.message}
             <br />
-            <button className="btn" type="button" onClick={loadHome} disabled={loading}>다시 시도</button>
+            <button className="btn" type="button" onClick={() => loadHome(false)} disabled={loading}>다시 시도</button>
           </div>
         )}
 

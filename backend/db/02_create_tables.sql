@@ -2,6 +2,7 @@
 -- 지금 백엔드가 쓰는 8개 테이블만 만듭니다: users, team, team_member, task, task_assignment,
 --   assign_offer, assign_request, activity_log
 -- 토큰·초대(인증 단계), 팀 운영·투표(L8~L10) 테이블은 해당 단계에서 추가합니다.
+-- Refresh 토큰 테이블(refresh_token)은 06_create_refresh_token.sql에 있습니다. 이 파일 다음에 실행합니다.
 --
 -- 같은 이름의 테이블이 이미 있으면 CREATE TABLE이 오류로 멈춥니다(기존 테이블과 데이터는 그대로).
 -- 삭제(DROP) 문은 넣지 않았습니다.

@@ -5,10 +5,12 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -21,7 +23,9 @@ import com.teamplan.common.dto.ConflictWithUsersException;
 import com.teamplan.common.dto.ErrorCode;
 import com.teamplan.common.dto.ErrorResponse;
 import com.teamplan.common.dto.FieldErrorDto;
+import com.teamplan.common.dto.RetryAfterException;
 import com.teamplan.common.dto.ValidationFailedException;
+import com.teamplan.task.entity.Task;
 
 import tools.jackson.core.JacksonException;
 
@@ -48,6 +52,14 @@ public class GlobalExceptionHandler {
                 .body(errorBody(ex.getReason(), new ArrayList<>()));
     }
 
+    /** Service가 다시 시도할 시각과 함께 던진 오류(429 LOGIN_LOCKED) → retryAfter를 채웁니다(api-spec 0-4). */
+    @ExceptionHandler(RetryAfterException.class)
+    public ResponseEntity<ErrorResponse> handleRetryAfter(RetryAfterException ex) {
+        ErrorResponse base = errorBody(ex.getReason(), new ArrayList<>());
+        ErrorResponse body = new ErrorResponse(base.getCode(), base.getMessage(), base.getFieldErrors(), ex.getRetryAfter());
+        return ResponseEntity.status(ex.getStatusCode()).body(body);
+    }
+
     /** Service가 대상 사람과 함께 던진 409 → details.userIds를 덧붙입니다(api-spec E-6). */
     @ExceptionHandler(ConflictWithUsersException.class)
     public ResponseEntity<ConflictErrorResponse> handleConflictWithUsers(ConflictWithUsersException ex) {
@@ -55,6 +67,31 @@ public class GlobalExceptionHandler {
         ConflictErrorResponse body = new ConflictErrorResponse(base.getCode(), base.getMessage(),
                 base.getFieldErrors(), null, new ConflictDetails(ex.getUserIds()));
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    /**
+     * 낙관적 잠금(@Version, erd 0-2) 충돌: 같은 행을 다른 요청이 먼저 바꿈 → 409 (api-spec 0-10, 사용자 결정 2026-12-29)
+     * 업무(task)면 VERSION_CONFLICT(화면이 최신 내용을 다시 불러옴), 담당 요청·배정 등이면 ALREADY_HANDLED.
+     */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
+        ErrorCode code = ErrorCode.ALREADY_HANDLED;
+        if (Task.class.getName().equals(ex.getPersistentClassName())) {
+            code = ErrorCode.VERSION_CONFLICT;
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorBody(code.name(), new ArrayList<>()));
+    }
+
+    /**
+     * DB 잠금 충돌(교착 상태, 잠금 대기 시간 초과): 같은 업무를 다른 요청이 동시에 바꾸는 중이었음 → 409 VERSION_CONFLICT.
+     * 예: 같은 업무에 [내가 맡기]와 승인이 동시에 들어오면, 둘 다 담당 배정을 넣고 업무 상태를 다시 계산하려다 MySQL이 한쪽을 취소합니다.
+     * 취소된 쪽은 아무것도 저장되지 않았으므로, 화면이 최신 상태를 다시 불러오게 합니다(api-spec 0-10, 사용자 결정 2026-12-29).
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleLockFailure(PessimisticLockingFailureException ex) {
+        log.warn("동시 요청으로 DB 잠금 충돌: {}", ex.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(errorBody(ErrorCode.VERSION_CONFLICT.name(), new ArrayList<>()));
     }
 
     /** 요청 본문을 읽지 못함(JSON 문법 오류, 날짜가 아닌 마감일 등) → 400 */
@@ -103,8 +140,8 @@ public class GlobalExceptionHandler {
                 .body(errorBody(ErrorCode.INTERNAL_ERROR.name(), new ArrayList<>()));
     }
 
-    /** 오류 코드 이름으로 화면 문구를 찾아 응답 본문을 만듭니다. */
-    private ErrorResponse errorBody(String code, List<FieldErrorDto> fieldErrors) {
+    /** 오류 코드 이름으로 화면 문구를 찾아 응답 본문을 만듭니다. 로그인 검사 오류(SecurityConfig)도 이 메서드로 만듭니다. */
+    public static ErrorResponse errorBody(String code, List<FieldErrorDto> fieldErrors) {
         String message = ErrorCode.INTERNAL_ERROR.getMessage();
         for (ErrorCode errorCode : ErrorCode.values()) {
             if (errorCode.name().equals(code)) {

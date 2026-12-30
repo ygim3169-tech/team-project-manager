@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -56,10 +57,7 @@ public class Task {
         this.updatedAt = createdAt;
     }
 
-    /**
-     * 담당 배정에서 계산한 업무 상태를 넣습니다(F8).
-     * 지금은 가상 데이터만 씁니다. 담당 기능 단계에서 상태 계산 처리가 이 메서드를 부릅니다.
-     */
+    /** 담당 배정에서 계산한 업무 상태를 넣습니다(F8). TaskStatusCalculator만 부릅니다. */
     public void applyAssignmentState(TaskStatus status, boolean unassigned, LocalDateTime updatedAt) {
         this.status = status;
         this.unassigned = unassigned;
@@ -70,7 +68,12 @@ public class Task {
         return deletedAt != null;
     }
 
-    /** 수정 충돌 확인용 번호 (erd C1 task.version). 내용을 고칠 때마다 1씩 늘어납니다(api-spec E-3). */
+    /**
+     * 낙관적 잠금 번호 (erd 0-2, C1 task.version). JPA가 이 행을 바꿀 때마다 1씩 올리고,
+     * 그 사이 다른 요청이 먼저 바꿨으면 저장을 막습니다 → 409 (사용자 결정 2026-12-29, 코드 리뷰 R2).
+     * 내용 수정뿐 아니라 상태 재계산·삭제로도 올라갑니다. E-3은 이 값을 받아 비교합니다.
+     */
+    @Version
     private int version;
 
     /** 업무 내용을 고칩니다(F6-2). 검증은 Service가 끝낸 뒤 부릅니다. */
@@ -79,7 +82,6 @@ public class Task {
         this.description = description;
         this.dueDate = dueDate;
         this.updatedAt = updatedAt;
-        this.version = this.version + 1;
     }
 
     /** 업무를 삭제 표시합니다(F6-3, 소프트 삭제). 행은 지우지 않습니다. */

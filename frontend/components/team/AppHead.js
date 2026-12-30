@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { logout } from "@/lib/api";
 import { useTeam } from "@/components/team/TeamContext";
 import { levelBadgeClass, levelBannerClass, remainingTime } from "@/lib/format";
 
 // C0 팀 공통 틀: 상단바 → 탭 → 배너 → 도구줄 (ui-spec C0, design-guide 위쪽 고정 영역).
 // 도구줄은 화면마다 다르므로 children으로 받습니다.
-// 투표·칸반 탭은 해당 기능 단계(L8, L12)까지 숨깁니다. 팀 전환·로그아웃은 인증 단계에서 붙입니다.
+// 투표·칸반 탭은 해당 기능 단계(L8, L12)까지 숨깁니다. 팀 전환은 팀 목록(B-1) 단계에서 붙입니다.
+// [로그아웃]: 서버가 이 기기의 Refresh 토큰을 무효로 하고(A-4), 화면은 메모리의 Access 토큰을 버린 뒤 A1로 갑니다.
 
 const MAX_BANNERS = 2; // 배너는 최대 2줄 (ui-spec 1-3)
 
 export default function AppHead({ children }) {
   const { teamId, summary, isLeader, nowMs } = useTeam();
   const pathname = usePathname();
+  const router = useRouter();
   const base = `/teams/${teamId}`;
 
   const tabs = [
@@ -40,6 +43,7 @@ export default function AppHead({ children }) {
         <span className="topbar__brand">팀플랜</span>
         {teamName && <strong>{teamName}</strong>}
         <span className="topbar__user">{me}</span>
+        <button className="btn btn--link" type="button" onClick={() => handleLogout(router)}>로그아웃</button>
       </header>
       <nav className="tabs" aria-label="팀 메뉴">
         {tabs.map((tab) => (
@@ -68,6 +72,11 @@ export default function AppHead({ children }) {
       {children}
     </div>
   );
+}
+
+async function handleLogout(router) {
+  await logout();
+  router.replace("/login");
 }
 
 function TabLink({ href, active, children }) {

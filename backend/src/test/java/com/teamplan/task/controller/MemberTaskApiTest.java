@@ -1,5 +1,6 @@
 package com.teamplan.task.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -9,19 +10,24 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.teamplan.support.LoggedInMockMvc;
 import com.teamplan.task.dto.OfferCreateRequest;
 import com.teamplan.task.dto.OfferCreateResponse;
 import com.teamplan.task.service.AssignOfferService;
@@ -32,8 +38,9 @@ import com.teamplan.task.service.AssignOfferService;
  * 5~8 담당자 없는 업무 / 9 회의록(정유나) / 15 다른 팀 업무
  * 테스트마다 가상 데이터를 처음 상태로 되돌립니다.
  */
-@SpringBootTest(properties = "teamplan.dev-user-id=2")
+@SpringBootTest(properties = "test.login-user-id=2")
 @AutoConfigureMockMvc
+@Import(LoggedInMockMvc.class)
 @ActiveProfiles("test")
 @Sql(scripts = "/db/reset-test-data.sql", config = @SqlConfig(encoding = "UTF-8"))
 class MemberTaskApiTest {
@@ -43,6 +50,94 @@ class MemberTaskApiTest {
 
     @Autowired
     private AssignOfferService assignOfferService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    // ----- E-1 업무 등록 -----
+
+    @Test
+    void 업무를_등록하면_담당자_없는_할_일로_만들고_기록한다() throws Exception {
+        String today = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
+        mockMvc.perform(post("/api/teams/1/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"  보고서 표지 만들기  \",\"description\":\"   \",\"dueDate\":\"" + today + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.task.title").value("보고서 표지 만들기"))
+                .andExpect(jsonPath("$.task.status").value("TODO"))
+                .andExpect(jsonPath("$.task.unassigned").value(true))
+                .andExpect(jsonPath("$.task.assignees", hasSize(0)))
+                .andExpect(jsonPath("$.task.createdBy.userId").value(2))
+                .andExpect(jsonPath("$.task.due.dueDate").value(today))
+                .andExpect(jsonPath("$.task.due.dueLabel").value("D-0"))
+                .andExpect(jsonPath("$.offers", hasSize(0)));
+
+        // 공백만 있는 설명은 입력하지 않은 것으로 저장합니다(api-spec 0-6).
+        Long taskId = jdbcTemplate.queryForObject("SELECT id FROM task WHERE title = '보고서 표지 만들기'", Long.class);
+        String description = jdbcTemplate.queryForObject("SELECT description FROM task WHERE id = ?", String.class, taskId);
+        assertThat(description).isNull();
+        Integer logs = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM activity_log WHERE event_type = 'TASK_CREATED' AND task_id = ? AND actor_user_id = 2",
+                Integer.class, taskId);
+        assertThat(logs).isEqualTo(1);
+
+        mockMvc.perform(get("/api/teams/1/home"))
+                .andExpect(jsonPath("$.unassigned[?(@.taskId == " + taskId + ")]", hasSize(1)));
+    }
+
+    @Test
+    void 업무_등록_입력_오류는_400이고_저장하지_않는다() throws Exception {
+        Integer before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM task", Integer.class);
+        String yesterday = LocalDate.now(ZoneId.of("Asia/Seoul")).minusDays(1).toString();
+
+        mockMvc.perform(post("/api/teams/1/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"   \",\"dueDate\":\"" + yesterday + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("title"))
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("REQUIRED"))
+                .andExpect(jsonPath("$.fieldErrors[1].field").value("dueDate"))
+                .andExpect(jsonPath("$.fieldErrors[1].code").value("PAST_DATE"));
+
+        mockMvc.perform(post("/api/teams/1/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + "가".repeat(101) + "\",\"description\":\"" + "나".repeat(2001) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("title"))
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("TOO_LONG"))
+                .andExpect(jsonPath("$.fieldErrors[1].field").value("description"))
+                .andExpect(jsonPath("$.fieldErrors[1].code").value("TOO_LONG"));
+
+        mockMvc.perform(post("/api/teams/1/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"날짜 형식 확인\",\"dueDate\":\"2026-13-40\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("dueDate"))
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("INVALID_FORMAT"));
+
+        Integer after = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM task", Integer.class);
+        assertThat(after).isEqualTo(before);
+    }
+
+    @Test
+    void 제목은_이모지도_한_글자로_세어_100자까지_등록된다() throws Exception {
+        mockMvc.perform(post("/api/teams/1/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + "😀".repeat(100) + "\"}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/teams/1/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + "😀".repeat(101) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("TOO_LONG"));
+    }
+
+    @Test
+    void 참여한_적_없는_팀은_404_삭제된_팀은_410() throws Exception {
+        mockMvc.perform(post("/api/teams/2/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"남의 팀 업무\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mockMvc.perform(post("/api/teams/3/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"삭제된 팀 업무\"}"))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("NOT_A_MEMBER"));
+    }
 
     // ----- E-2 업무 상세 -----
 
@@ -153,6 +248,37 @@ class MemberTaskApiTest {
                 .andExpect(jsonPath("$.unassigned[?(@.taskId == 6)].can.request").value(true));
     }
 
+    /**
+     * 12시간이 지났지만 투표 단계(L8) 전이라 PENDING으로 남은 요청 (사용자 결정 2026-12-29, 코드 리뷰 R1).
+     * 전에는 다시 요청하면 DB 제약에 걸려 500이었습니다.
+     */
+    @Test
+    void 기한이_지난_요청도_대기_중으로_보고_다시_요청하면_409() throws Exception {
+        mockMvc.perform(post("/api/teams/1/tasks/6/assign-requests"))
+                .andExpect(status().isCreated());
+        jdbcTemplate.update("UPDATE assign_request SET expires_at = expires_at - INTERVAL 13 HOUR WHERE id = 1");
+
+        mockMvc.perform(get("/api/teams/1/home"))
+                .andExpect(jsonPath("$.unassigned[?(@.taskId == 6)].myRequest.status").value("PENDING"))
+                .andExpect(jsonPath("$.unassigned[?(@.taskId == 6)].can.request").value(false))
+                .andExpect(jsonPath("$.unassigned[?(@.taskId == 6)].can.cancelRequest").value(true));
+        mockMvc.perform(get("/api/teams/1/tasks/6"))
+                .andExpect(jsonPath("$.can.request").value(false))
+                .andExpect(jsonPath("$.can.cancelRequest").value(true))
+                .andExpect(jsonPath("$.linkedPendingCount").value(1));
+
+        mockMvc.perform(post("/api/teams/1/tasks/6/assign-requests"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_PENDING"));
+
+        // 요청을 취소하면 다시 요청할 수 있습니다.
+        mockMvc.perform(delete("/api/teams/1/assign-requests/1"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/teams/1/tasks/6/assign-requests"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.myRequest.requestId").value(2));
+    }
+
     @Test
     void 이미_담당자인_업무는_요청_409() throws Exception {
         mockMvc.perform(post("/api/teams/1/tasks/1/assign-requests"))
@@ -247,6 +373,20 @@ class MemberTaskApiTest {
         mockMvc.perform(get("/api/teams/1/home"))
                 .andExpect(jsonPath("$.offers", hasSize(0)))
                 .andExpect(jsonPath("$.unassigned[?(@.taskId == 6)]", hasSize(1)));
+    }
+
+    @Test
+    void 기한이_지난_배정_제안은_받은_사람에게_보이지_않고_수락하면_409() throws Exception {
+        Long offerId = sendOfferFromLeader(6L);
+        jdbcTemplate.update("UPDATE assign_offer SET expires_at = expires_at - INTERVAL 25 HOUR WHERE id = ?", offerId);
+
+        mockMvc.perform(get("/api/teams/1/home"))
+                .andExpect(jsonPath("$.offers", hasSize(0)));
+        mockMvc.perform(get("/api/teams/1/tasks/6"))
+                .andExpect(jsonPath("$.myOffer").value(nullValue()));
+        mockMvc.perform(post("/api/teams/1/offers/" + offerId + "/accept"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EXPIRED"));
     }
 
     // ----- D-1, D-3, D-6 -----
