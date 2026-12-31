@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { getSummary, getTeam } from "@/lib/api";
+import { getSummary, getTeam, saveLastTeam } from "@/lib/api";
 
 // C0 팀 공통 틀이 쓰는 값 (architecture 2-2 app/teams/[teamId]/layout.js).
 // - summary(D-1): 상단바·탭 배지·배너. 30초마다, 화면이 보일 때만 다시 부릅니다(T6).
@@ -48,6 +48,9 @@ export function TeamProvider({ teamId, children }) {
   }
 
   useEffect(() => {
+    // B-2 마지막에 본 팀 저장. 화면 표시와 무관한 부수 동작이라 기다리지 않고, 실패해도 아무것도 하지 않습니다.
+    // 팀원이 아니거나 팀이 없으면(410/404) 위 D-1·D-6 응답으로 각 화면이 이미 오류를 보여 줍니다.
+    saveLastTeam(teamId).catch(() => {});
     refreshSummary();
     refreshTeam();
 

@@ -22,6 +22,10 @@
   - 확인용 계정: `backend/db/05_set_dev_passwords.sql`(회원 1~7, 비밀번호 `teamplan2026`, 개발 DB에 직접 실행)
   - 로그인 유지 (2026-12-29): A-3 재발급·A-4 로그아웃을 명세대로 Refresh 토큰 HttpOnly 쿠키(14일, 교체 방식, 재사용 시 전체 무효)로 구현. `refresh_token` 테이블은 `backend/db/06_create_refresh_token.sql`
   - 남은 것: A-6·A-7 이메일 인증, A-8·A-9 비밀번호 재설정, B-1 팀 목록(B2), 403 `EMAIL_NOT_VERIFIED`, 만료 토큰 정리 예약 작업(L8 이후)
+- B-2 마지막에 본 팀 저장 (2026-12-31, 에이전트 검증용으로 사용자가 고름)
+  - `PUT /api/me/last-team`: `MeController`·`MeService`, `User.changeLastTeam`. 팀 확인은 `TeamPermission.requireActiveMember`를 다시 써서, 팀이 없거나 참여한 적 없으면 404, 팀 삭제·ACTIVE 아님은 410(api-spec 0-3)
+  - 화면: `TeamContext`가 팀에 들어올 때마다(teamId가 바뀔 때) 부릅니다. 실패해도 따로 표시하지 않습니다. 같은 팀의 404·410은 D-1·D-6이 이미 보여 주기 때문입니다.
+  - 테스트: `MeServiceTest`, `MeApiTest`. Postman `B. 팀 선택·생성` 폴더
 - 다음: 남은 E-1 배정 제안과 L8 이후 단계 중 사용자가 고릅니다.
 
 ## 1. 순서를 정한 기준
@@ -37,7 +41,7 @@
 |---|---|---|
 | 가입·로그인·로그아웃·토큰·이메일 인증·비밀번호 재설정 (F1) | A-1~A-9 | A-1·A-2·A-5는 구현됨(2026-12-29). 지금 사용자는 토큰의 sub. 나머지(A-3·A-4·A-6~A-9)는 아직 없음. 테스트는 같은 서명 키로 만든 토큰이나 `test.login-user-id`(LoggedInMockMvc)로 사용자를 정함 |
 | 내 정보 (상단바 이름·역할) | A-5 | L6의 D-6 팀 화면 응답으로 표시 |
-| 내 팀 목록·팀 만들기·마지막 팀 (F2, F3) | B-1~B-3 | 가상 데이터의 팀 1~3. 화면 첫 주소는 팀 1 |
+| 내 팀 목록·팀 만들기·마지막 팀 (F2, F3) | B-1~B-3 | 가상 데이터의 팀 1~3. 화면 첫 주소는 팀 1. B-2(마지막 팀 저장)는 구현됨(2026-12-31) |
 | 초대 링크·코드 참여 (F4) | C-1~C-6 | 가상 데이터에 팀원을 미리 등록 |
 | 401, 403 `EMAIL_NOT_VERIFIED`, E3·E5 화면 | — | 검사하지 않음. 팀원 검사(404·410)와 권한(403 `FORBIDDEN`)은 처음부터 서버에서 함 |
 
@@ -158,4 +162,5 @@ api-spec 1장의 API 56개가 모두 위 표의 한 단계에 들어 있습니�
 | 2026-12-29 | 동시 요청 보호 (사용자 결정, 코드 리뷰 R2 1A·2A) | erd 0-2대로 `@Version`(task, task_assignment, assign_request). UNIQUE 위반은 저장하는 곳에서 알맞은 409로, 잠금 충돌은 409 `VERSION_CONFLICT`. `synchronized` 제거 |
 | 2026-12-29 | 입력 검증 정리 (사용자 결정, 코드 리뷰 R6 3A) | `createTask` 수정 허락. 공백 제거·글자 수는 `common/service/TextInput`, 업무 제목·설명·마감일 검증은 `TaskService.checkTitle`·`checkDescription`·`checkDueDate`로 모아 등록·수정이 함께 씀 |
 | 2026-12-29 | 의존성 정리 (사용자 결정, 코드 리뷰 R9 4A) | 쓰지 않는 `spring-boot-starter-validation`, `-validation-test` 제거. 입력 검증은 Service에서 함 |
+| 2026-12-31 | B-2 먼저 구현 (사용자 결정) | 에이전트(backend·test·frontend·code-reviewer) 검증용으로 B-2만 인증 단계보다 앞당김. B-1 팀 목록은 투표(L8) 수가 `pendingCount`에 들어가서 아직 미룸 |
 | 2026-12-28 | L2~L7 프론트엔드 (사용자 결정) | 기존 프론트 파일 수정 허용. 디자인(CSS 클래스·구조)은 유지. 공통 틀은 `app/teams/[teamId]/layout.js`, 투표·칸반 탭은 해당 단계까지 숨김 |

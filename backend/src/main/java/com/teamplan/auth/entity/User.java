@@ -72,6 +72,12 @@ public class User {
         this.updatedAt = now;
     }
 
+    /** 마지막에 본 팀을 바꿉니다(api-spec B-2). */
+    public void changeLastTeam(Long teamId, LocalDateTime now) {
+        this.lastTeamId = teamId;
+        this.updatedAt = now;
+    }
+
     /** 로그인 성공: 실패 횟수와 지난 잠금을 지웁니다. */
     public void recordLoginSuccess(LocalDateTime now) {
         if (failedLoginCount != 0 || lockedUntil != null) {

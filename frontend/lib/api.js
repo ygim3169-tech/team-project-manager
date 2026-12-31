@@ -181,6 +181,11 @@ export async function logout() {
   clearAccessToken();
 }
 
+// B-2 마지막에 본 팀 저장 `PUT /api/me/last-team` (204). 로그인 뒤 이동(A-5 lastTeamId)에 쓰입니다.
+export function saveLastTeam(teamId) {
+  return sendJson("PUT", "/api/me/last-team", { teamId: Number(teamId) });
+}
+
 // D-2 홈 `GET /api/teams/{teamId}/home`. others: ④ 다른 사람 업무 필터로 고른 userId 목록(없으면 전체)
 export function getHome(teamId, others) {
   let query = "";

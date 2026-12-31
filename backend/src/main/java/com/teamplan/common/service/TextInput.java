@@ -9,12 +9,12 @@ public final class TextInput {
     private TextInput() {
     }
 
-    /** 앞뒤 공백을 지웁니다. 비었거나 공백만 있으면 null(입력하지 않은 것)을 돌려줍니다. */
+    /** 앞뒤 공백(전각 공백 포함)을 지웁니다. 비었거나 공백만 있으면 null(입력하지 않은 것)을 돌려줍니다. */
     public static String trimToNull(String value) {
         if (value == null) {
             return null;
         }
-        String trimmed = value.trim();
+        String trimmed = value.strip();
         if (trimmed.isEmpty()) {
             return null;
         }

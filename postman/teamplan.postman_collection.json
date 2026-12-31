@@ -620,6 +620,278 @@
       ]
     },
     {
+      "name": "B. 팀 선택·생성",
+      "item": [
+        {
+          "name": "B-2 마지막에 본 팀 저장",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": {{teamId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me/last-team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "last-team"
+              ]
+            },
+            "description": "마지막에 본 팀을 users.last_team_id에 저장합니다. 성공하면 본문 없이 204입니다. 이어서 `A-5 내 정보`를 보내면 `lastTeamId`가 이 팀으로 나옵니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "B-2 실패: teamId 누락 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"오류 code VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));",
+                  "pm.test(\"fieldErrors teamId REQUIRED\", () => { const e = pm.response.json().fieldErrors[0]; pm.expect(e.field).to.eql(\"teamId\"); pm.expect(e.code).to.eql(\"REQUIRED\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me/last-team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "last-team"
+              ]
+            },
+            "description": "본문에 teamId가 없음 → 400 VALIDATION_FAILED (fieldErrors: teamId, REQUIRED)\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "B-2 실패: 참여한 적 없는 팀 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"오류 code NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me/last-team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "last-team"
+              ]
+            },
+            "description": "팀 2(이서준이 참여한 적 없는 팀) → 404 NOT_FOUND. 저장되지 않습니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "B-2 실패: 삭제된 팀 (410)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 410\", () => pm.response.to.have.status(410));",
+                  "pm.test(\"오류 code NOT_A_MEMBER\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_A_MEMBER\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me/last-team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "last-team"
+              ]
+            },
+            "description": "팀 3(삭제된 팀) → 410 NOT_A_MEMBER. 저장되지 않습니다.\n\n토큰: 팀원 이서준(`memberToken`). 먼저 `A-2 로그인 (팀원)`을 보냅니다.\nAccess 토큰은 30분 뒤 만료됩니다. 401 `UNAUTHENTICATED`가 나면 로그인 요청을 다시 보내세요.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "B-2 실패: 토큰 없음 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"상태 코드 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": {{teamId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me/last-team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "last-team"
+              ]
+            },
+            "description": "Authorization 헤더 없이 보냄 → 401\n\n토큰: 없음(일부러 붙이지 않음).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "D. 팀 화면 조회",
       "description": "조회만 합니다. 데이터를 바꾸지 않습니다.",
       "item": [

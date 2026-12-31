@@ -30,7 +30,6 @@ import com.teamplan.task.entity.Task;
 import com.teamplan.task.entity.TaskAssignment;
 import com.teamplan.task.repository.TaskAssignmentRepository;
 import com.teamplan.task.repository.TaskRepository;
-import com.teamplan.team.repository.TeamMemberRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,7 +49,6 @@ public class TaskService {
     private final TeamPermission teamPermission;
     private final KstClock kstClock;
     private final UserRepository userRepository;
-    private final TeamMemberRepository teamMemberRepository;
     private final TaskRepository taskRepository;
     private final TaskAssignmentRepository taskAssignmentRepository;
     private final ActivityLogRepository activityLogRepository;

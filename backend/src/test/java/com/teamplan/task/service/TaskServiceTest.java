@@ -46,7 +46,6 @@ import com.teamplan.task.entity.Task;
 import com.teamplan.task.entity.TaskStatus;
 import com.teamplan.task.repository.TaskAssignmentRepository;
 import com.teamplan.task.repository.TaskRepository;
-import com.teamplan.team.repository.TeamMemberRepository;
 
 /**
  * TaskService.createTask 단위 테스트 (features F6-1, api-spec E-1·0-3·0-6).
@@ -68,8 +67,6 @@ class TaskServiceTest {
     private KstClock kstClock;
     @Mock
     private UserRepository userRepository;
-    @Mock
-    private TeamMemberRepository teamMemberRepository;
     @Mock
     private TaskRepository taskRepository;
     @Mock
